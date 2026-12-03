@@ -74,7 +74,6 @@ jobs:
           set -euo pipefail
           bash scripts/release-notes.sh \
             "${{ steps.version.outputs.VERSION }}" \
-            "build/libs/EventHelper-${{ steps.version.outputs.VERSION }}.jar" \
             "${{ steps.version.outputs.PREV_TAG }}" > RELEASE_NOTES.md
           cat RELEASE_NOTES.md
 
