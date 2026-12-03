@@ -28,6 +28,7 @@ minecraft {
 }
 
 dependencies {
+	testCompile 'junit:junit:4.13.2'
 	compile files(
 		'lib/bukkit-1.7.10.jar',
 		'lib/worldedit-6.1.jar',

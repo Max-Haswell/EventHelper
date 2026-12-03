@@ -125,7 +125,16 @@ public final class ExplosionByPlayer extends Explosion
 
 	private Set<ChunkPosition> getPositions()
 	{
-		Set<ChunkPosition> set = new HashSet<>();
+		Set<ChunkPosition> candidates = this.collectPositions();
+		// EH-08, безопасный этап: защита проверяется один раз на уникальный блок.
+		// Новые события взрыва здесь не создаются, правила приватов не меняются.
+		return filterPositions(candidates, (x, y, z) -> EventUtils.cantBreak(this.player, this.world, x, y, z));
+	}
+
+	private Set<ChunkPosition> collectPositions()
+	{
+		// Сохраняем порядок первого попадания луча в блок и отбрасываем повторы до проверок.
+		Set<ChunkPosition> set = new LinkedHashSet<>();
 		for (int i = 0; i < 16; ++i)
 		{
 			for (int j = 0; j < 16; ++j)
@@ -160,8 +169,7 @@ public final class ExplosionByPlayer extends Explosion
 							}
 
 							if (size > 0 && (this.exploder == null || this.exploder.func_145774_a(this, this.world, x, y, z, block, size)))
-								if (!EventUtils.cantBreak(this.player, x, y, z))
-									set.add(new ChunkPosition(x, y, z));
+								set.add(new ChunkPosition(x, y, z));
 
 							dX += distanceX * f;
 							dY += distanceY * f;
@@ -172,6 +180,23 @@ public final class ExplosionByPlayer extends Explosion
 			}
 		}
 		return set;
+	}
+
+	@FunctionalInterface
+	interface PositionPredicate
+	{
+		boolean cantBreak(int x, int y, int z);
+	}
+
+	static Set<ChunkPosition> filterPositions(Set<ChunkPosition> candidates, PositionPredicate predicate)
+	{
+		for (Iterator<ChunkPosition> iterator = candidates.iterator(); iterator.hasNext(); )
+		{
+			ChunkPosition position = iterator.next();
+			if (predicate.cantBreak(position.chunkPosX, position.chunkPosY, position.chunkPosZ))
+				iterator.remove();
+		}
+		return candidates;
 	}
 
 	@Override
