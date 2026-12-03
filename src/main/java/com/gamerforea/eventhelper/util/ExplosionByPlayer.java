@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.ForgeEventFactory;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -94,15 +95,17 @@ public final class ExplosionByPlayer extends Explosion
 
 				if (distance1 != 0)
 				{
-					if (EventUtils.cantDamage(this.player, entity))
-						continue;
-
 					distanceX /= distance1;
 					distanceY /= distance1;
 					distanceZ /= distance1;
 					double density = this.world.getBlockDensity(vec3, entity.boundingBox);
 					double d5 = (1 - distance) * density;
-					entity.attackEntityFrom(DamageSource.setExplosionSource(this), (int) ((d5 * d5 + d5) / 2 * 8 * this.explosionSize + 1));
+					int damage = (int) ((d5 * d5 + d5) / 2 * 8 * this.explosionSize + 1);
+					// EH-15: реальная величина и причина урона вместо 0D / ENTITY_ATTACK
+					if (EventUtils.cantDamage(this.player, entity, this.exploder == null ? DamageCause.BLOCK_EXPLOSION : DamageCause.ENTITY_EXPLOSION, damage))
+						continue;
+
+					entity.attackEntityFrom(DamageSource.setExplosionSource(this), damage);
 					double d6 = EnchantmentProtection.func_92092_a(entity, d5);
 					entity.motionX += distanceX * d6;
 					entity.motionY += distanceY * d6;
