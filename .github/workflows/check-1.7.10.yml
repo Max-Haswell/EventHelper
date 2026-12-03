@@ -46,6 +46,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: EventHelper-1.7.10-pr-${{ github.event.number }}
-          path: build/libs/*.jar
+          path: |
+            build/libs/EventHelper-*.jar
+            !build/libs/*-dev.jar
+            !build/libs/*-sources.jar
           if-no-files-found: error
           retention-days: 14

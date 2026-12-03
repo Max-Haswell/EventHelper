@@ -7,13 +7,15 @@ VERSION="${1:?не указана версия}"
 PREV_TAG="${2:-}"
 
 MC_VERSION="$(grep -E '^mcVersion=' gradle.properties | cut -d= -f2)"
+REPO="${GITHUB_REPOSITORY:-Max-Haswell/EventHelper}"
+COMMIT_URL="https://github.com/${REPO}/commit"
 
 if [ -n "$PREV_TAG" ]; then
-	CHANGES="$(git log --no-merges --pretty=format:'- %s (`%h`)' "${PREV_TAG}..HEAD" \
+	CHANGES="$(git log --no-merges --pretty=format:"- %s ([%h](${COMMIT_URL}/%H))" "${PREV_TAG}..HEAD" \
 		| grep -v -E '^- ci: версия |\[skip ci\]' || true)"
 	RANGE_TEXT="Изменения относительно \`${PREV_TAG}\`."
 else
-	CHANGES="$(git log --no-merges -n 30 --pretty=format:'- %s (`%h`)' HEAD \
+	CHANGES="$(git log --no-merges -n 30 --pretty=format:"- %s ([%h](${COMMIT_URL}/%H))" HEAD \
 		| grep -v -E '^- ci: версия |\[skip ci\]' || true)"
 	RANGE_TEXT="Предыдущий релизный тег не найден, показаны последние коммиты ветки."
 fi
