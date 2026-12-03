@@ -8,14 +8,13 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import org.apache.commons.lang3.StringUtils;
 
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class ItemInventoryValidator
 {
 	public static final String NBT_KEY_ID = "UID";
-	private static final Random RANDOM = new Random();
 
 	private final ItemStack stack;
 	private final String nbtIdKey;
@@ -77,7 +76,7 @@ public final class ItemInventoryValidator
 				stack.setTagCompound(nbt);
 			}
 			if (!nbt.hasKey(nbtKeyId))
-				nbt.setInteger(nbtKeyId, RANDOM.nextInt());
+				nbt.setInteger(nbtKeyId, ThreadLocalRandom.current().nextInt() | 1);
 		}
 	}
 
@@ -164,11 +163,14 @@ public final class ItemInventoryValidator
 		if (base.getItem() != comparison.getItem())
 			return false;
 
-		if (!base.hasTagCompound() || !comparison.hasTagCompound())
+		NBTTagCompound baseNbt = base.getTagCompound();
+		NBTTagCompound comparisonNbt = comparison.getTagCompound();
+		// EH-14: без ключа у обоих стеков getString возвращал "" и предметы считались одинаковыми
+		if (baseNbt == null || comparisonNbt == null || !baseNbt.hasKey(this.nbtIdKey) || !comparisonNbt.hasKey(this.nbtIdKey))
 			return false;
 
-		String baseUID = base.getTagCompound().getString(this.nbtIdKey);
-		String comparisonUID = comparison.getTagCompound().getString(this.nbtIdKey);
-		return baseUID != null && baseUID.equals(comparisonUID);
+		String baseUID = baseNbt.getString(this.nbtIdKey);
+		String comparisonUID = comparisonNbt.getString(this.nbtIdKey);
+		return !baseUID.isEmpty() && baseUID.equals(comparisonUID);
 	}
 }
