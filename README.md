@@ -50,6 +50,28 @@ cooldown-менеджеры, интеграция с WorldGuard и GriefPreventi
 Pull request в ветку `1.7.10` проверяется отдельным workflow **«Проверка сборки 1.7.10»** —
 он только собирает мод и прикладывает jar как артефакт, без публикации релиза.
 
+## Конфигурация приватов
+
+Основной конфиг: `config/Events/EventHelper.cfg`, категория `general`, параметр `plugins`.
+
+По умолчанию EventHelper отправляет синтетические Bukkit-события в **WorldGuard** и **LWC**:
+
+```properties
+plugins <
+    WorldGuard
+    LWC
+ >
+```
+
+Поддержка **GriefPreventionPlus** сохранена как дополнительная: если этот плагин используется,
+его можно добавить в список вручную. При обновлении старый стандартный список
+`WorldGuard + GriefPreventionPlus` (или только `WorldGuard`) автоматически заменяется на
+`WorldGuard + LWC`; пользовательские списки не изменяются. После правки списка доступна
+перезагрузка командой `/reloadallconfigs`.
+
+LWC участвует через обычные Bukkit-события, поэтому строка `Hooked ... protection plugin(s)`
+относится к прямым хукам регионов (WorldGuard/GriefPreventionPlus), а не к LWC.
+
 ## Сборка вручную
 
 Требования: **JDK 8**, доступ в интернет (Forge maven, Mojang, Maven Central).

@@ -6,6 +6,7 @@ import com.gamerforea.eventhelper.config.ConfigBoolean;
 import com.gamerforea.eventhelper.config.ConfigString;
 import com.gamerforea.eventhelper.config.ConfigStringCollection;
 import com.gamerforea.eventhelper.config.ConfigUtils;
+import com.gamerforea.eventhelper.config.PluginDefaults;
 import com.gamerforea.eventhelper.inject.InjectionManager;
 import com.gamerforea.eventhelper.util.ConvertUtils;
 import com.gamerforea.eventhelper.util.FastUtils;
@@ -17,6 +18,7 @@ import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraftforge.common.config.Configuration;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.message.FormattedMessage;
@@ -65,7 +67,7 @@ public final class EventHelper
 	public static boolean pluginHooking = true;
 
 	@ConfigStringCollection(name = "plugins", comment = "Plugins for sending events")
-	public static Set<String> plugins = new LinkedHashSet<>(Arrays.asList("WorldGuard", "GriefPreventionPlus"));
+	public static Set<String> plugins = new LinkedHashSet<>(Arrays.asList(PluginDefaults.DEFAULT));
 
 	// EH-05: кэш слушателей конкретного события вместо общего снимка всех слушателей плагина
 	private static final Map<Class<?>, CachedListeners> LISTENER_CACHE = new ConcurrentHashMap<>();
@@ -93,6 +95,10 @@ public final class EventHelper
 	@EventHandler
 	public final void serverStarted(FMLServerStartedEvent event)
 	{
+		// Обновляем только старый стандартный список; пользовательские настройки сохраняются.
+		Configuration cfg = ConfigUtils.getConfig("EventHelper");
+		PluginDefaults.migrate(cfg);
+
 		// EH-20: главный конфиг читается через ConfigUtils и попадает в /reloadallconfigs
 		ConfigUtils.readConfig(EventHelper.class);
 		ConfigUtils.registerReloadHook(EventHelper.class, EventHelper::reload);
