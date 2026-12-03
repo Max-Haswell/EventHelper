@@ -1,5 +1,6 @@
 package com.gamerforea.eventhelper.fake;
 
+import com.gamerforea.eventhelper.EventHelper;
 import com.gamerforea.eventhelper.util.EventUtils;
 import com.gamerforea.eventhelper.util.ExplosionByPlayer;
 import com.gamerforea.eventhelper.util.FastUtils;
@@ -24,6 +25,11 @@ public abstract class FakePlayerContainer
 	private final GameProfile modFakeProfile;
 	private FakePlayer modFake;
 
+	/**
+	 * @deprecated Используйте {@link #getProfile()} / {@link #setProfile(GameProfile)},
+	 *             прямая запись в поле не сбрасывает кэш игрока.
+	 */
+	@Deprecated
 	@Nullable
 	public GameProfile profile;
 	private FakePlayer player;
@@ -127,12 +133,13 @@ public abstract class FakePlayerContainer
 
 	public final boolean cantBreak(int x, int y, int z)
 	{
-		return EventUtils.cantBreak(this.get(), x, y, z);
+		// EH-02: мир контейнера, а не мир игрока
+		return EventUtils.cantBreak(this.get(), this.getWorld(), x, y, z);
 	}
 
 	public final boolean cantBreak(double x, double y, double z)
 	{
-		return EventUtils.cantBreak(this.get(), x, y, z);
+		return EventUtils.cantBreak(this.get(), this.getWorld(), x, y, z);
 	}
 
 	public final boolean cantDamage(@Nonnull Entity target)
@@ -163,7 +170,7 @@ public abstract class FakePlayerContainer
 
 	public final void writeToNBT(NBTTagCompound nbt)
 	{
-		if (this.profile != null)
+		if (this.profile != null && this.profile.isComplete())
 		{
 			nbt.setString(NBT_OWNER_NAME, this.profile.getName());
 			nbt.setString(NBT_OWNER_UUID, this.profile.getId().toString());
@@ -172,9 +179,12 @@ public abstract class FakePlayerContainer
 
 	public final void readFromNBT(NBTTagCompound nbt)
 	{
-		this.profile = readProfile(nbt, NBT_OWNER_NAME, NBT_OWNER_UUID);
-		if (this.profile == null)
-			this.profile = readProfile(nbt, "ownerName", "ownerUUID");
+		// EH-11: сбрасываем кэш, иначе машина продолжит работать от имени прежнего владельца
+		this.reset();
+		GameProfile profile = readProfile(nbt, NBT_OWNER_NAME, NBT_OWNER_UUID);
+		if (profile == null)
+			profile = readProfile(nbt, "ownerName", "ownerUUID");
+		this.profile = profile;
 	}
 
 	private static GameProfile readProfile(NBTTagCompound nbt, String nameKey, String uuidKey)
@@ -184,7 +194,17 @@ public abstract class FakePlayerContainer
 		{
 			String uuid = nbt.getString(uuidKey);
 			if (!uuid.isEmpty())
-				return new GameProfile(UUID.fromString(uuid), name);
+			{
+				try
+				{
+					return new GameProfile(UUID.fromString(uuid), name);
+				}
+				catch (IllegalArgumentException throwable)
+				{
+					// EH-11: битый NBT не должен ронять загрузку чанка
+					EventHelper.error(throwable, "Invalid owner UUID in NBT: [Name: {}, UUID: {}]", name, uuid);
+				}
+			}
 		}
 
 		return null;
