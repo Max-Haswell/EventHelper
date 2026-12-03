@@ -17,6 +17,8 @@ public @interface ConfigEnum
 
 	String comment() default "";
 
+	String commentRu() default "";
+
 	String oldName() default "";
 
 	String oldCategory() default "";

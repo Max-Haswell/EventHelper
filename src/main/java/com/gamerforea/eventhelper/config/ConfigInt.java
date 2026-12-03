@@ -17,6 +17,8 @@ public @interface ConfigInt
 
 	String comment() default "";
 
+	String commentRu() default "";
+
 	int min() default Integer.MIN_VALUE;
 
 	int max() default Integer.MAX_VALUE;

@@ -72,6 +72,53 @@ plugins <
 LWC участвует через обычные Bukkit-события, поэтому строка `Hooked ... protection plugin(s)`
 относится к прямым хукам регионов (WorldGuard/GriefPreventionPlus), а не к LWC.
 
+## Язык описаний в EventHelper.cfg
+
+EventHelper рассчитан на ядро **Crucible-Haswell** и использует тот же флаг языка, что и ядро:
+
+```bash
+-Dhaswellcore.language=ru   # русские описания параметров
+-Dhaswellcore.language=en   # оригинальные английские описания
+```
+
+Без флага (или при любом другом значении) используется **английский**, как в оригинальном моде.
+Локаль JVM/операционной системы намеренно не учитывается — только явный флаг.
+
+Поддерживается также legacy-ключ `-Dhaswell.language`, но только как fallback, если
+`haswellcore.language` не задан.
+
+Правила:
+
+- меняются **только комментарии** (`# ...`), значения параметров и пользовательские настройки сохраняются;
+- комментарии обновляются и в уже существующем `config/Events/EventHelper.cfg` — при следующем запуске сервера или после `/reloadallconfigs`;
+- если русского перевода для параметра нет, используется оригинальное английское описание.
+
+Пример при `-Dhaswellcore.language=ru`:
+
+```properties
+general {
+    # Пакет CraftBukkit для рефлексии. Обычно изменять не требуется; используется для доступа к классам CraftBukkit.
+    S:craftPackage=org.bukkit.craftbukkit.v1_7_R4
+
+    # Включить обработку взрывов модов через EventHelper.
+    B:explosions=true
+
+    # Включить подробные сообщения об ошибках EventHelper в логе сервера.
+    B:debug=true
+
+    # Включить прямые хуки плагинов приватов для проверки регионов (WorldGuard / GriefPreventionPlus).
+    B:pluginHooking=true
+
+    # Плагины, которым EventHelper отправляет синтетические Bukkit-события для проверки действий. По умолчанию: WorldGuard и LWC.
+    S:plugins <
+        WorldGuard
+        LWC
+     >
+}
+```
+
+При `-Dhaswellcore.language=en` (или без флага) те же параметры имеют оригинальные английские комментарии: `CraftBukkit package (for reflection)`, `Explosions enabled`, `Debugging enabled`, `Hooking plugins (allow checking regions)`, `Plugins for sending events`.
+
 ## Сборка вручную
 
 Требования: **JDK 8**, доступ в интернет (Forge maven, Mojang, Maven Central).

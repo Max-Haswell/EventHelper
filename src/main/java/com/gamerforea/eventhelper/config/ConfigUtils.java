@@ -55,6 +55,7 @@ public final class ConfigUtils
 			@Nonnull String name, @Nonnull String category, @Nonnull String comment, @Nonnull T def)
 	{
 		String[] temp = cfg.getStringList(name, category, def.toArray(new String[0]), comment);
+		applyComment(cfg, category, name, comment);
 		def.clear();
 		Collections.addAll(def, temp);
 		return def;
@@ -137,7 +138,9 @@ public final class ConfigUtils
 					tryMoveProperty(cfg, name, annotation.category(), annotation.oldName(), annotation.oldCategory());
 
 					boolean defaultValue = field.getBoolean(null);
-					boolean value = cfg.getBoolean(name, annotation.category(), defaultValue, annotation.comment());
+					String comment = ConfigLanguage.comment(annotation.comment(), annotation.commentRu());
+					boolean value = cfg.getBoolean(name, annotation.category(), defaultValue, comment);
+					applyComment(cfg, annotation.category(), name, comment);
 					field.setBoolean(null, value);
 				}
 				else if (annotationType == ConfigFloat.class)
@@ -150,7 +153,9 @@ public final class ConfigUtils
 					tryMoveProperty(cfg, name, annotation.category(), annotation.oldName(), annotation.oldCategory());
 
 					float defaultValue = field.getFloat(null);
-					float value = cfg.getFloat(name, annotation.category(), defaultValue, annotation.min(), annotation.max(), annotation.comment());
+					String comment = ConfigLanguage.comment(annotation.comment(), annotation.commentRu());
+					float value = cfg.getFloat(name, annotation.category(), defaultValue, annotation.min(), annotation.max(), comment);
+					applyComment(cfg, annotation.category(), name, comment);
 					field.setFloat(null, value);
 				}
 				else if (annotationType == ConfigInt.class)
@@ -163,7 +168,9 @@ public final class ConfigUtils
 					tryMoveProperty(cfg, name, annotation.category(), annotation.oldName(), annotation.oldCategory());
 
 					int defaultValue = field.getInt(null);
-					int value = cfg.getInt(name, annotation.category(), defaultValue, annotation.min(), annotation.max(), annotation.comment());
+					String comment = ConfigLanguage.comment(annotation.comment(), annotation.commentRu());
+					int value = cfg.getInt(name, annotation.category(), defaultValue, annotation.min(), annotation.max(), comment);
+					applyComment(cfg, annotation.category(), name, comment);
 					field.setInt(null, value);
 				}
 				else if (annotationType == ConfigString.class)
@@ -176,7 +183,9 @@ public final class ConfigUtils
 					tryMoveProperty(cfg, name, annotation.category(), annotation.oldName(), annotation.oldCategory());
 
 					String defaultValue = (String) field.get(null);
-					String value = cfg.getString(name, annotation.category(), defaultValue, annotation.comment());
+					String comment = ConfigLanguage.comment(annotation.comment(), annotation.commentRu());
+					String value = cfg.getString(name, annotation.category(), defaultValue, comment);
+					applyComment(cfg, annotation.category(), name, comment);
 					field.set(null, value);
 				}
 				else if (annotationType == ConfigItemBlockList.class)
@@ -189,7 +198,7 @@ public final class ConfigUtils
 
 					ItemBlockList list = (ItemBlockList) field.get(null);
 					Objects.requireNonNull(list, field + " value must not be null");
-					Set<String> values = readStringCollection(cfg, name, annotation.category(), annotation.comment(), new HashSet<>(list.getRaw()));
+					Set<String> values = readStringCollection(cfg, name, annotation.category(), ConfigLanguage.comment(annotation.comment(), annotation.commentRu()), new HashSet<>(list.getRaw()));
 					list.clear();
 					list.addRaw(values);
 				}
@@ -203,7 +212,7 @@ public final class ConfigUtils
 
 					ClassSet<?> classSet = (ClassSet<?>) field.get(null);
 					Objects.requireNonNull(classSet, field + " value must not be null");
-					Set<String> values = readStringCollection(cfg, name, annotation.category(), annotation.comment(), new HashSet<>(classSet.getRaw()));
+					Set<String> values = readStringCollection(cfg, name, annotation.category(), ConfigLanguage.comment(annotation.comment(), annotation.commentRu()), new HashSet<>(classSet.getRaw()));
 					classSet.clear();
 					classSet.addRaw(values);
 				}
@@ -218,7 +227,9 @@ public final class ConfigUtils
 
 					Enum<?> defaultValue = (Enum<?>) field.get(null);
 					Objects.requireNonNull(defaultValue, field + " value must not be null");
-					String valueName = cfg.getString(name, annotation.category(), defaultValue.name(), annotation.comment());
+					String comment = ConfigLanguage.comment(annotation.comment(), annotation.commentRu());
+					String valueName = cfg.getString(name, annotation.category(), defaultValue.name(), comment);
+					applyComment(cfg, annotation.category(), name, comment);
 					try
 					{
 						Enum<?> value = Enum.valueOf(defaultValue.getDeclaringClass(), valueName);
@@ -240,10 +251,18 @@ public final class ConfigUtils
 
 					Collection<String> collection = (Collection<String>) field.get(null);
 					Objects.requireNonNull(collection, field + " value must not be null");
-					readStringCollection(cfg, name, annotation.category(), annotation.comment(), collection);
+					readStringCollection(cfg, name, annotation.category(), ConfigLanguage.comment(annotation.comment(), annotation.commentRu()), collection);
 				}
 			}
 		}
+	}
+
+	private static void applyComment(@Nonnull Configuration cfg, @Nonnull String category, @Nonnull String name, @Nonnull String comment)
+	{
+		ConfigCategory configCategory = cfg.getCategory(category);
+		Property property = configCategory.get(name);
+		if (property != null)
+			property.comment = comment;
 	}
 
 	private static void checkType(@Nonnull Field field, @Nonnull Class<?> expectedType)

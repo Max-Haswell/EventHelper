@@ -17,6 +17,8 @@ public @interface ConfigClassSet
 
 	String comment() default "";
 
+	String commentRu() default "";
+
 	String oldName() default "";
 
 	String oldCategory() default "";

@@ -54,19 +54,19 @@ public final class EventHelper
 	@Deprecated
 	public static final List<RegisteredListener> listeners = Lists.newArrayList();
 
-	@ConfigString(name = "craftPackage", comment = "CraftBukkit package (for reflection)")
+	@ConfigString(name = "craftPackage", comment = "CraftBukkit package (for reflection)", commentRu = "Пакет CraftBukkit для рефлексии. Обычно изменять не требуется; используется для доступа к классам CraftBukkit.")
 	public static String craftPackage = "org.bukkit.craftbukkit.v1_7_R4";
 
-	@ConfigBoolean(name = "explosions", comment = "Explosions enabled")
+	@ConfigBoolean(name = "explosions", comment = "Explosions enabled", commentRu = "Включить обработку взрывов модов через EventHelper.")
 	public static boolean explosions = true;
 
-	@ConfigBoolean(name = "debug", comment = "Debugging enabled")
+	@ConfigBoolean(name = "debug", comment = "Debugging enabled", commentRu = "Включить подробные сообщения об ошибках EventHelper в логе сервера.")
 	public static boolean debug = true;
 
-	@ConfigBoolean(name = "pluginHooking", comment = "Hooking plugins (allow checking regions)")
+	@ConfigBoolean(name = "pluginHooking", comment = "Hooking plugins (allow checking regions)", commentRu = "Включить прямые хуки плагинов приватов для проверки регионов (WorldGuard / GriefPreventionPlus).")
 	public static boolean pluginHooking = true;
 
-	@ConfigStringCollection(name = "plugins", comment = "Plugins for sending events")
+	@ConfigStringCollection(name = "plugins", comment = "Plugins for sending events", commentRu = "Плагины, которым EventHelper отправляет синтетические Bukkit-события для проверки действий. По умолчанию: WorldGuard и LWC.")
 	public static Set<String> plugins = new LinkedHashSet<>(Arrays.asList(PluginDefaults.DEFAULT));
 
 	// EH-05: кэш слушателей конкретного события вместо общего снимка всех слушателей плагина
