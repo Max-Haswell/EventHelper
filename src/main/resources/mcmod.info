@@ -8,6 +8,12 @@
 		"url": "https://github.com/Max-Haswell/EventHelper",
 		"authorList": ["gamerforea", "Max-Haswell"],
 		"credits": "Оригинальный автор: gamerforEA. Продолжение и сборка для 1.7.10: Max-Haswell.",
-		"dependencies": []
+		"dependencies": [],
+		"customProperties": [
+			{
+				"k": "acceptableRemoteVersions",
+				"v": "*"
+			}
+		]
 	}
 ]

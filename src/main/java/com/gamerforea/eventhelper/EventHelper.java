@@ -8,6 +8,7 @@ import com.gamerforea.eventhelper.config.ConfigStringCollection;
 import com.gamerforea.eventhelper.config.ConfigUtils;
 import com.gamerforea.eventhelper.config.PluginDefaults;
 import com.gamerforea.eventhelper.inject.InjectionManager;
+import com.gamerforea.eventhelper.network.ServerOnlyNetworkCheck;
 import com.gamerforea.eventhelper.util.ConvertUtils;
 import com.gamerforea.eventhelper.util.FastUtils;
 import com.google.common.collect.Lists;
@@ -16,6 +17,7 @@ import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.network.NetworkCheckHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraftforge.common.config.Configuration;
@@ -84,6 +86,22 @@ public final class EventHelper
 			this.source = source;
 			this.filtered = filtered;
 		}
+	}
+
+	/**
+	 * EventHelper — серверный мод-библиотека. Клиенту он не нужен и не должен
+	 * требоваться при входе на сервер.
+	 *
+	 * <p>FML 1.7.10 в норме и так пропускает отсутствие мода на клиенте при
+	 * {@code acceptableRemoteVersions = "*"}, но гибридные ядра и обёртки
+	 * иногда проверяют список модов строже. Явный {@link NetworkCheckHandler}
+	 * гарантирует: EventHelper никогда не отклоняет подключение из-за того,
+	 * что на клиенте его нет или версия отличается.</p>
+	 */
+	@NetworkCheckHandler
+	public static boolean checkModLists(Map<String, String> remoteVersions, Side side)
+	{
+		return ServerOnlyNetworkCheck.accept(remoteVersions, side);
 	}
 
 	@EventHandler
