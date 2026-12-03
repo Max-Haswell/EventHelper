@@ -1,0 +1,118 @@
+name: Релиз 1.7.10
+
+on:
+  push:
+    branches:
+      - '1.7.10'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-1.7.10
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Сборка и публикация полного релиза для 1.7.10
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/1.7.10'
+
+    steps:
+      - name: Получение исходников
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Установка Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Кэш Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-1.7.10-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle', 'gradle.properties') }}
+          restore-keys: |
+            gradle-1.7.10-${{ runner.os }}-
+
+      - name: Вычисление следующей версии
+        id: version
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          bash scripts/next-version.sh >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Запись версии в gradle.properties
+        run: |
+          set -euo pipefail
+          sed -i "s/^modVersion=.*/modVersion=${{ steps.version.outputs.VERSION }}/" gradle.properties
+          grep '^modVersion=' gradle.properties
+
+      - name: Сборка мода
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace setupCIWorkspace build
+
+      - name: Проверка артефактов
+        run: |
+          set -euo pipefail
+          V="${{ steps.version.outputs.VERSION }}"
+          test -f "build/libs/EventHelper-${V}.jar"
+          test -f "build/libs/EventHelper-${V}-dev.jar"
+          test -f "build/libs/EventHelper-${V}-sources.jar"
+          ls -la build/libs
+
+      - name: Формирование описания релиза на русском
+        run: |
+          set -euo pipefail
+          bash scripts/release-notes.sh \
+            "${{ steps.version.outputs.VERSION }}" \
+            "build/libs/EventHelper-${{ steps.version.outputs.VERSION }}.jar" \
+            "${{ steps.version.outputs.PREV_TAG }}" > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+
+      - name: Публикация релиза
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          V="${{ steps.version.outputs.VERSION }}"
+          gh release create "1.7.10-${V}" \
+            --target "${GITHUB_SHA}" \
+            --title "EventHelper ${V} — полный релиз для Minecraft 1.7.10" \
+            --notes-file RELEASE_NOTES.md \
+            --latest \
+            "build/libs/EventHelper-${V}.jar" \
+            "build/libs/EventHelper-${V}-dev.jar" \
+            "build/libs/EventHelper-${V}-sources.jar"
+
+      - name: Фиксация новой версии в ветке
+        run: |
+          set -euo pipefail
+          V="${{ steps.version.outputs.VERSION }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          if git diff --cached --quiet; then
+            echo "Версия не изменилась, коммит не требуется."
+            exit 0
+          fi
+          git commit -m "ci: версия ${V} [skip ci]"
+          git pull --rebase origin 1.7.10
+          git push origin HEAD:1.7.10
+
+      - name: Загрузка артефактов сборки
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EventHelper-${{ steps.version.outputs.VERSION }}-1.7.10
+          path: build/libs/*.jar
+          if-no-files-found: warn
+          retention-days: 30

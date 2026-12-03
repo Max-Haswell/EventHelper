@@ -1,0 +1,13 @@
+[
+	{
+		"modid": "EventHelper",
+		"name": "EventHelper",
+		"description": "Серверный мод-библиотека: проверка прав на действия (ломание, установка, взаимодействие, атака) через плагины приватов, fake players для модовых механизмов, фильтрация взрывов. Полный релиз для Minecraft 1.7.10.",
+		"version": "${version}",
+		"mcversion": "${mcversion}",
+		"url": "https://github.com/Max-Haswell/EventHelper",
+		"authorList": ["gamerforea", "Max-Haswell"],
+		"credits": "Оригинальный автор: gamerforEA. Продолжение и сборка для 1.7.10: Max-Haswell.",
+		"dependencies": []
+	}
+]

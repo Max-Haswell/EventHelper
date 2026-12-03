@@ -1,0 +1,19 @@
+# Сборка
+build/
+.gradle/
+out/
+bin/
+
+# Среды запуска и IDE
+eclipse/
+run/
+.idea/
+*.iml
+*.ipr
+*.iws
+.settings/
+.classpath
+.project
+
+# Локальные логи
+*.log

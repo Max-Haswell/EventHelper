@@ -2,49 +2,47 @@ buildscript {
 	repositories {
 		mavenCentral()
 		maven {
-			name = "forge"
-			url = "http://files.minecraftforge.net/maven"
-		}
-		maven {
-			name = "sonatype"
-			url = "https://oss.sonatype.org/content/repositories/snapshots/"
+			name = 'forge'
+			url = 'https://maven.minecraftforge.net/'
 		}
 	}
 	dependencies {
-		classpath 'net.minecraftforge.gradle:ForgeGradle:1.2-SNAPSHOT'
-	}
-}
-
-repositories {
-	flatDir {
-		dirs 'lib'
+		classpath 'com.anatawa12.forge:ForgeGradle:1.2-1.1.0'
 	}
 }
 
 apply plugin: 'forge'
 
+group = 'com.gamerforea'
+version = project.property('modVersion')
+archivesBaseName = 'EventHelper'
+
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
 
-version = "1.7.10-1.13.1"
-group= "com.gamerforea"
-archivesBaseName = "EventHelper"
-
 sourceCompatibility = targetCompatibility = '1.8'
-compileJava {
-	sourceCompatibility = targetCompatibility = '1.8'
-}
 
 minecraft {
-	version = "1.7.10-10.13.4.1614-1.7.10"
-	runDir = "eclipse"
-	replace "@VERSION@", project.version
+	version = "${project.property('mcVersion')}-${project.property('forgeVersion')}-${project.property('mcVersion')}"
+	runDir = 'eclipse'
+	replace '@VERSION@', "1.7.10-${project.version}"
 }
 
 dependencies {
-	compile name: 'bukkit-1.7.10'
-	compile name: 'worldedit-6.1'
-	compile name: 'worldguard-6.1'
-	compile name: 'GriefPreventionPlus-13.3'
+	compile files(
+		'lib/bukkit-1.7.10.jar',
+		'lib/worldedit-6.1.jar',
+		'lib/worldguard-6.1.jar',
+		'lib/GriefPreventionPlus-13.3.jar'
+	)
+}
+
+processResources {
+	filteringCharset = 'UTF-8'
+	inputs.property 'version', project.version
+	inputs.property 'mcversion', project.property('mcVersion')
+	filesMatching('mcmod.info') {
+		expand 'version': project.version, 'mcversion': project.property('mcVersion')
+	}
 }
 
 task devJar(type: Jar) {
