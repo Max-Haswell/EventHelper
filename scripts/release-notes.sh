@@ -15,11 +15,11 @@ SHA_SHORT="$(git rev-parse --short HEAD)"
 
 if [ -n "$PREV_TAG" ]; then
 	CHANGES="$(git log --no-merges --pretty=format:'- %s (`%h`)' "${PREV_TAG}..HEAD" \
-		| grep -v -E '^- ci:|\[skip ci\]' || true)"
+		| grep -v -E '^- ci: версия |\[skip ci\]' || true)"
 	RANGE_TEXT="Изменения относительно \`${PREV_TAG}\`."
 else
 	CHANGES="$(git log --no-merges -n 30 --pretty=format:'- %s (`%h`)' HEAD \
-		| grep -v -E '^- ci:|\[skip ci\]' || true)"
+		| grep -v -E '^- ci: версия |\[skip ci\]' || true)"
 	RANGE_TEXT="Предыдущий релизный тег не найден, показаны последние коммиты ветки."
 fi
 
