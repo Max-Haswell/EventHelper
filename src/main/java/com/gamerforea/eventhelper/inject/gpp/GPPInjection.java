@@ -20,7 +20,7 @@ public final class GPPInjection
 			}
 			catch (Throwable throwable)
 			{
-				throwable.printStackTrace();
+				com.gamerforea.eventhelper.EventHelper.error(throwable, "Failed creating GriefPreventionPlus injection instance");
 			}
 		return null;
 	}
@@ -38,14 +38,27 @@ public final class GPPInjection
 		@Override
 		public boolean isPrivateMember(Player player, int x, int y, int z)
 		{
-			return this.isPrivateOwner(player, x, y, z);
+			return this.isPrivateMember(player, player.getWorld(), x, y, z);
 		}
 
 		@Override
 		public boolean isPrivateOwner(Player player, int x, int y, int z)
 		{
+			return this.isPrivateOwner(player, player.getWorld(), x, y, z);
+		}
+
+		// EH-19: мир координат. Семантика членства (EH-12) сознательно не менялась.
+		@Override
+		public boolean isPrivateMember(Player player, World world, int x, int y, int z)
+		{
+			return this.isPrivateOwner(player, world, x, y, z);
+		}
+
+		@Override
+		public boolean isPrivateOwner(Player player, World world, int x, int y, int z)
+		{
 			GriefPreventionPlus plugin = GriefPreventionPlus.getInstance();
-			Claim claim = plugin.getDataStore().getClaimAt(new Location(player.getWorld(), x, y, z), false);
+			Claim claim = plugin.getDataStore().getClaimAt(new Location(world, x, y, z), false);
 			return claim != null && player.getUniqueId().equals(claim.getOwnerID());
 		}
 	}

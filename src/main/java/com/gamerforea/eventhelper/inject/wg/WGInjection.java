@@ -20,7 +20,7 @@ public final class WGInjection
 			}
 			catch (Throwable throwable)
 			{
-				throwable.printStackTrace();
+				com.gamerforea.eventhelper.EventHelper.error(throwable, "Failed creating WorldGuard injection instance");
 			}
 		return null;
 	}
@@ -41,15 +41,28 @@ public final class WGInjection
 		@Override
 		public boolean isPrivateMember(Player player, int x, int y, int z)
 		{
-			WorldGuardPlugin wg = WorldGuardPlugin.inst();
-			return wg.getRegionManager(player.getWorld()).getApplicableRegions(new Vector(x, y, z)).isMemberOfAll(wg.wrapPlayer(player, true));
+			return this.isPrivateMember(player, player.getWorld(), x, y, z);
 		}
 
 		@Override
 		public boolean isPrivateOwner(Player player, int x, int y, int z)
 		{
+			return this.isPrivateOwner(player, player.getWorld(), x, y, z);
+		}
+
+		// EH-19: используется мир координат, а не мир игрока
+		@Override
+		public boolean isPrivateMember(Player player, World world, int x, int y, int z)
+		{
 			WorldGuardPlugin wg = WorldGuardPlugin.inst();
-			return wg.getRegionManager(player.getWorld()).getApplicableRegions(new Vector(x, y, z)).isOwnerOfAll(wg.wrapPlayer(player, true));
+			return wg.getRegionManager(world).getApplicableRegions(new Vector(x, y, z)).isMemberOfAll(wg.wrapPlayer(player, true));
+		}
+
+		@Override
+		public boolean isPrivateOwner(Player player, World world, int x, int y, int z)
+		{
+			WorldGuardPlugin wg = WorldGuardPlugin.inst();
+			return wg.getRegionManager(world).getApplicableRegions(new Vector(x, y, z)).isOwnerOfAll(wg.wrapPlayer(player, true));
 		}
 	}
 }
