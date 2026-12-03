@@ -14,11 +14,19 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class ConfigUtils
 {
 	private static final String PACKAGE_DEFAULT = "default";
-	private static final Set<Class<?>> LOADED_CONFIG_CLASSES = new HashSet<>();
+	private static final Set<Class<?>> LOADED_CONFIG_CLASSES = ConcurrentHashMap.newKeySet();
+	// EH-20: обработчики, вызываемые после перезагрузки конфига командой
+	private static final Map<Class<?>, Runnable> RELOAD_HOOKS = new ConcurrentHashMap<>();
+
+	public static void registerReloadHook(@Nonnull Class<?> configClass, @Nonnull Runnable hook)
+	{
+		RELOAD_HOOKS.put(configClass, hook);
+	}
 
 	public static Set<String> reloadAllConfigs()
 	{
@@ -29,9 +37,13 @@ public final class ConfigUtils
 			{
 				readConfig(configClass, true);
 				configNames.add(getConfigName(configClass));
+				Runnable hook = RELOAD_HOOKS.get(configClass);
+				if (hook != null)
+					hook.run();
 			}
-			catch (Throwable ignored)
+			catch (Throwable throwable)
 			{
+				EventHelper.LOGGER.error("Failed reloading config {}", getConfigName(configClass), throwable);
 			}
 		}
 		return configNames;
