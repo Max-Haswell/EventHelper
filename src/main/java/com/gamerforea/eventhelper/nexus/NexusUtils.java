@@ -8,8 +8,10 @@ import com.mojang.authlib.GameProfile;
 import javax.annotation.Nonnull;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class NexusUtils
 {
@@ -31,10 +33,39 @@ public final class NexusUtils
 		return new ModNexusFactory(profile);
 	}
 
+	// EH-17: кэш для самого частого случая - вызывающий класс сам помечен @ModNexus.
+	// Кэшируем только его: разрешение по стеку для остальных случаев может зависеть от вызывающего.
+	private static final Map<Class<?>, GameProfile> PROFILE_CACHE = new ConcurrentHashMap<>();
+	private static final String OWN_PACKAGE = "com.gamerforea.eventhelper.";
+
 	@Nonnull
 	public static GameProfile getGameProfile()
 	{
 		Class[] callingClasses = ReflectionUtils.getCallingClasses();
+
+		Class<?> externalCaller = null;
+		for (Class<?> callerClass : callingClasses)
+		{
+			if (callerClass.getName().startsWith(OWN_PACKAGE))
+				continue;
+			externalCaller = callerClass;
+			break;
+		}
+
+		if (externalCaller != null)
+		{
+			GameProfile cached = PROFILE_CACHE.get(externalCaller);
+			if (cached != null)
+				return cached;
+
+			if (externalCaller.getAnnotation(ModNexus.class) != null)
+			{
+				GameProfile profile = getGameProfile(externalCaller);
+				PROFILE_CACHE.put(externalCaller, profile);
+				return profile;
+			}
+		}
+
 		Set<Class<?>> visitedClasses = new HashSet<>(callingClasses.length);
 		for (Class<?> callerClass : callingClasses)
 		{
