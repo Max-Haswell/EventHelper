@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ steps.version.outputs.VERSION }}"
-          test -f "build/libs/EventHelper-${V}.jar"
+          test -f "build/libs/EventHelper-v${V}.jar"
           ls -la build/libs
 
       - name: Формирование описания релиза на русском
@@ -86,7 +86,7 @@ jobs:
             --title "EventHelper - v${V}" \
             --notes-file RELEASE_NOTES.md \
             --latest \
-            "build/libs/EventHelper-${V}.jar"
+            "build/libs/EventHelper-v${V}.jar"
 
       - name: Фиксация новой версии в ветке
         run: |
@@ -107,7 +107,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: EventHelper-${{ steps.version.outputs.VERSION }}-1.7.10
-          path: build/libs/EventHelper-${{ steps.version.outputs.VERSION }}.jar
+          name: EventHelper-v${{ steps.version.outputs.VERSION }}-1.7.10
+          path: build/libs/EventHelper-v${{ steps.version.outputs.VERSION }}.jar
           if-no-files-found: warn
           retention-days: 30

@@ -17,6 +17,11 @@ group = 'com.gamerforea'
 version = project.property('modVersion')
 archivesBaseName = 'EventHelper'
 
+// Имя файла релиза: EventHelper-v<версия>.jar; версия мода в метаданных остаётся числовой.
+jar {
+	archiveName = "EventHelper-v${project.version}.jar"
+}
+
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
 
 sourceCompatibility = targetCompatibility = '1.8'
@@ -47,11 +52,13 @@ processResources {
 }
 
 task devJar(type: Jar) {
+	archiveName = "EventHelper-v${project.version}-dev.jar"
 	classifier = 'dev'
 	from sourceSets.main.output
 }
 
 task sourcesJar(type: Jar) {
+	archiveName = "EventHelper-v${project.version}-sources.jar"
 	classifier = 'sources'
 	from sourceSets.main.allSource
 }
