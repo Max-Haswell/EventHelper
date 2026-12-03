@@ -85,7 +85,7 @@ jobs:
           V="${{ steps.version.outputs.VERSION }}"
           gh release create "1.7.10-${V}" \
             --target "${GITHUB_SHA}" \
-            --title "EventHelper ${V} — полный релиз для Minecraft 1.7.10" \
+            --title "EventHelper - v${V}" \
             --notes-file RELEASE_NOTES.md \
             --latest \
             "build/libs/EventHelper-${V}.jar" \
