@@ -1,6 +1,7 @@
 package com.gamerforea.eventhelper;
 
 import com.gamerforea.eventhelper.command.CommandReloadAllConfigs;
+import com.gamerforea.eventhelper.compat.HaswellCoreCompat;
 import com.gamerforea.eventhelper.config.Config;
 import com.gamerforea.eventhelper.config.ConfigBoolean;
 import com.gamerforea.eventhelper.config.ConfigString;
@@ -138,6 +139,7 @@ public final class EventHelper
 
 		LISTENER_CACHE.clear();
 		ConvertUtils.resetCache();
+		HaswellCoreCompat.resetCache();
 
 		synchronized (listeners)
 		{
@@ -158,6 +160,9 @@ public final class EventHelper
 
 	public static void callEvent(Event event)
 	{
+		// HC-08: если ядро поддерживает synthetic-пометку, зонд не попадает в Timings приватов.
+		HaswellCoreCompat.markSynthetic(event);
+
 		HandlerList handlers = event.getHandlers();
 		if (handlers == null)
 			return;
@@ -173,7 +178,7 @@ public final class EventHelper
 			List<RegisteredListener> filtered = new ArrayList<>(4);
 			for (RegisteredListener listener : all)
 			{
-				if (allowed.contains(listener.getPlugin().getName()))
+				if (allowed.contains(listener.getPlugin().getName()) && HaswellCoreCompat.accepts(listener, event))
 					filtered.add(listener);
 			}
 			cached = new CachedListeners(all, filtered.toArray(EMPTY_LISTENERS));
