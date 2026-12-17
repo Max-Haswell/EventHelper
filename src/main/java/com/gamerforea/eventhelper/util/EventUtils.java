@@ -223,7 +223,7 @@ public final class EventUtils
 			Location from = bukkitEntity.getLocation();
 			Location to = new Location(toBukkitWorld(toWorld), toX, toY, toZ, from.getYaw(), from.getPitch());
 			EV event = eventConstuctor.apply(bukkitEntity, from, to);
-			Bukkit.getPluginManager().callEvent(event);
+			EventHelper.callEvent(event);
 			return event.isCancelled();
 		}
 		catch (Throwable throwable)
@@ -243,7 +243,7 @@ public final class EventUtils
 			Location from = new Location(toBukkitWorld(fromWorld), fromX, fromY, fromZ, entityLocation.getYaw(), entityLocation.getPitch());
 			Location to = new Location(toBukkitWorld(toWorld), toX, toY, toZ, from.getYaw(), from.getPitch());
 			EV event = eventConstuctor.apply(bukkitEntity, from, to);
-			Bukkit.getPluginManager().callEvent(event);
+			EventHelper.callEvent(event);
 			return event.isCancelled();
 		}
 		catch (Throwable throwable)
