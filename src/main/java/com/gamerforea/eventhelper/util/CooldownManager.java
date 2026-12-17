@@ -17,7 +17,19 @@ public class CooldownManager<T>
 
 	public CooldownManager(long cooldown, @Nonnull TimeUnit timeUnit)
 	{
-		this(cooldown <= 0 ? 0 : timeUnit.toSeconds(cooldown) * 20);
+		this(toTicks(cooldown, timeUnit));
+	}
+
+	static long toTicks(long cooldown, @Nonnull TimeUnit timeUnit)
+	{
+		if (cooldown <= 0)
+			return 0;
+
+		// Round up: a positive duration shorter than one server tick must still
+		// produce a cooldown, rather than being truncated to zero.
+		long nanos = timeUnit.toNanos(cooldown);
+		long nanosPerTick = TimeUnit.SECONDS.toNanos(1) / 20;
+		return nanos / nanosPerTick + (nanos % nanosPerTick == 0 ? 0 : 1);
 	}
 
 	public CooldownManager(long cooldownInTicks)
