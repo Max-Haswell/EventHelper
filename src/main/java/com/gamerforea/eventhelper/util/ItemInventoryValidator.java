@@ -165,12 +165,17 @@ public final class ItemInventoryValidator
 
 		NBTTagCompound baseNbt = base.getTagCompound();
 		NBTTagCompound comparisonNbt = comparison.getTagCompound();
-		// EH-14: без ключа у обоих стеков getString возвращал "" и предметы считались одинаковыми
-		if (baseNbt == null || comparisonNbt == null || !baseNbt.hasKey(this.nbtIdKey) || !comparisonNbt.hasKey(this.nbtIdKey))
+		return hasSameInventoryId(baseNbt, comparisonNbt, this.nbtIdKey);
+	}
+
+	static boolean hasSameInventoryId(NBTTagCompound baseNbt, NBTTagCompound comparisonNbt, String key)
+	{
+		// IDs are written with setInteger; getString silently returns an empty string
+		// for those tags, causing every generated identity comparison to fail.
+		// Require integer tags explicitly so unrelated/malformed NBT cannot match as zero.
+		if (baseNbt == null || comparisonNbt == null || !baseNbt.hasKey(key, 3) || !comparisonNbt.hasKey(key, 3))
 			return false;
 
-		String baseUID = baseNbt.getString(this.nbtIdKey);
-		String comparisonUID = comparisonNbt.getString(this.nbtIdKey);
-		return !baseUID.isEmpty() && baseUID.equals(comparisonUID);
+		return baseNbt.getInteger(key) == comparisonNbt.getInteger(key);
 	}
 }
