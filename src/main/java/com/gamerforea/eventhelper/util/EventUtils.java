@@ -294,8 +294,9 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed check private member: [Player: {}, World: {}, X: {}, Y: {}, Z: {}]", String.valueOf(player), worldName(world), x, y, z);
-			return true;
+				EventHelper.error(throwable, "Failed check private member: [Player: {}, World: {}, X: {}, Y: {}, Z: {}]", String.valueOf(player), worldName(world), x, y, z);
+				// Membership grants access; conversion/check failures must deny it.
+				return false;
 		}
 	}
 
@@ -317,8 +318,9 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed check private owner: [Player: {}, World: {}, X: {}, Y: {}, Z: {}]", String.valueOf(player), worldName(world), x, y, z);
-			return true;
+				EventHelper.error(throwable, "Failed check private owner: [Player: {}, World: {}, X: {}, Y: {}, Z: {}]", String.valueOf(player), worldName(world), x, y, z);
+				// Ownership grants access; conversion/check failures must deny it.
+				return false;
 		}
 	}
 
