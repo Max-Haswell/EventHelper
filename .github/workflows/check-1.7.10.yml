@@ -49,11 +49,22 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           log = Path('build/ci-build.log')
           if log.exists():
-              for line in log.read_text(errors='replace').splitlines()[-60:]:
-                  message = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-                  print(f'::error title=Gradle build diagnostic::{message}')
+              lines = log.read_text(errors='replace').splitlines()
+              markers = re.compile(r'FAILURE:|What went wrong:|Execution failed for task|Could not (resolve|find|create)|error:|Caused by:')
+              relevant = []
+              for index, line in enumerate(lines):
+                  if markers.search(line):
+                      relevant.extend(lines[max(0, index - 1):min(len(lines), index + 5)])
+              if not relevant:
+                  relevant = lines[-30:]
+              # Emit one annotation to avoid overwhelming the Actions check summary.
+              message = '\\n'.join(dict.fromkeys(relevant[-30:]))
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f'::error title=Gradle build diagnostics::{message}')
           PY
 
       - name: Загрузка артефактов сборки
