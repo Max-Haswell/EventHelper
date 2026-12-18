@@ -39,8 +39,22 @@ jobs:
 
       - name: Сборка мода
         run: |
+          set -o pipefail
+          mkdir -p build
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace setupCIWorkspace build
+          ./gradlew --no-daemon --stacktrace setupCIWorkspace build 2>&1 | tee build/ci-build.log
+
+      - name: Диагностика ошибки сборки
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          log = Path('build/ci-build.log')
+          if log.exists():
+              for line in log.read_text(errors='replace').splitlines()[-60:]:
+                  message = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error title=Gradle build diagnostic::{message}')
+          PY
 
       - name: Загрузка артефактов сборки
         uses: actions/upload-artifact@v4
