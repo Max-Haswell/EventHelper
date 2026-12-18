@@ -75,8 +75,7 @@ public final class ItemInventoryValidator
 				nbt = new NBTTagCompound();
 				stack.setTagCompound(nbt);
 			}
-			if (!nbt.hasKey(nbtKeyId))
-				nbt.setInteger(nbtKeyId, ThreadLocalRandom.current().nextInt() | 1);
+			ensureInventoryId(nbt, nbtKeyId);
 		}
 	}
 
@@ -166,6 +165,12 @@ public final class ItemInventoryValidator
 		NBTTagCompound baseNbt = base.getTagCompound();
 		NBTTagCompound comparisonNbt = comparison.getTagCompound();
 		return hasSameInventoryId(baseNbt, comparisonNbt, this.nbtIdKey);
+	}
+
+	static void ensureInventoryId(NBTTagCompound nbt, String key)
+	{
+		if (!nbt.hasKey(key, 3))
+			nbt.setInteger(key, ThreadLocalRandom.current().nextInt() | 1);
 	}
 
 	static boolean hasSameInventoryId(NBTTagCompound baseNbt, NBTTagCompound comparisonNbt, String key)

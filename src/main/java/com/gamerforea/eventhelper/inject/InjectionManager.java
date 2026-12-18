@@ -69,7 +69,7 @@ public final class InjectionManager
 
 	public static boolean isInPrivate(@Nullable World world, int x, int y, int z)
 	{
-		if (world == null)
+		if (world == null || degraded)
 			return true;
 		for (PluginInjection inj : injections)
 		{
@@ -86,7 +86,7 @@ public final class InjectionManager
 
 	public static boolean isPrivateMember(Player player, @Nullable World world, int x, int y, int z)
 	{
-		if (world == null)
+		if (world == null || degraded)
 			return false;
 		if (injections.isEmpty())
 			return noInjections();
@@ -105,7 +105,7 @@ public final class InjectionManager
 
 	public static boolean isPrivateOwner(Player player, @Nullable World world, int x, int y, int z)
 	{
-		if (world == null)
+		if (world == null || degraded)
 			return false;
 		if (injections.isEmpty())
 			return noInjections();
