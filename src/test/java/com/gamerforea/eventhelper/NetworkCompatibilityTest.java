@@ -20,6 +20,7 @@ public class NetworkCompatibilityTest
 	{
 		Mod mod = EventHelper.class.getAnnotation(Mod.class);
 		assertNotNull(mod);
+		assertTrue("Mod version must remain numeric for Forge dependency ranges: " + mod.version(), mod.version().matches("[0-9]+(\\.[0-9]+){1,2}"));
 		assertEquals("*", mod.acceptableRemoteVersions());
 	}
 

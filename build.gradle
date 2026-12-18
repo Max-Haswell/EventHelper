@@ -29,7 +29,7 @@ sourceCompatibility = targetCompatibility = '1.8'
 minecraft {
 	version = "${project.property('mcVersion')}-${project.property('forgeVersion')}-${project.property('mcVersion')}"
 	runDir = 'eclipse'
-	replace '@VERSION@', "1.7.10-${project.version}"
+	replace '@VERSION@', "${project.version}"
 }
 
 dependencies {
