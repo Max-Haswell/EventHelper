@@ -4,6 +4,16 @@ on:
   push:
     branches:
       - '1.7.10'
+    # Documentation/tag-workflow-only edits must not publish a new mod release.
+    paths:
+      - 'src/**'
+      - 'gradle.properties'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle/**'
+      - 'lib/**'
+      - 'gradlew'
+      - 'gradlew.bat'
   workflow_dispatch:
 
 permissions:
@@ -84,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ steps.version.outputs.VERSION }}"
-          gh release create "1.7.10-${V}" \
+          gh release create "v${V}" \
             --target "${GITHUB_SHA}" \
             --title "EventHelper - v${V}" \
             --notes-file RELEASE_NOTES.md \
