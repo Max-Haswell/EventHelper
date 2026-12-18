@@ -39,8 +39,45 @@ jobs:
 
       - name: Сборка мода
         run: |
+          set -o pipefail
+          mkdir -p build
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace setupCIWorkspace build
+          ./gradlew --no-daemon --stacktrace setupCIWorkspace build 2>&1 | tee build/ci-build.log
+
+      - name: Диагностика ошибки сборки
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          log = Path('build/ci-build.log')
+          summary = []
+          if log.exists():
+              lines = log.read_text(errors='replace').splitlines()
+              markers = re.compile(r'FAILURE:|What went wrong:|Execution failed for task|Could not (resolve|find|create)|error:|Caused by:')
+              relevant = []
+              for index, line in enumerate(lines):
+                  if markers.search(line):
+                      relevant.extend(lines[max(0, index - 1):min(len(lines), index + 5)])
+              summary.extend(dict.fromkeys(relevant[-30:] if relevant else lines[-30:]))
+
+          for report in Path('build/test-results/test').glob('TEST-*.xml'):
+              try:
+                  root = ET.parse(report).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter('testcase'):
+                  failure = case.find('failure')
+                  if failure is not None:
+                      detail = (failure.get('message') or failure.text or '').strip()
+                      summary.append(f"FAILED TEST: {case.get('classname')}.{case.get('name')}: {detail[:1500]}")
+
+          message = '\\n'.join(dict.fromkeys(summary[-40:])) or 'No Gradle log or test report was produced.'
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print(f'::error title=Gradle build diagnostics::{message}')
+          PY
 
       - name: Загрузка артефактов сборки
         uses: actions/upload-artifact@v4

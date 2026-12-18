@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ConfigUtils
 {
 	private static final String PACKAGE_DEFAULT = "default";
-	private static final Set<Class<?>> LOADED_CONFIG_CLASSES = ConcurrentHashMap.newKeySet();
+	private static final Map<Class<?>, String> LOADED_CONFIGS = new ConcurrentHashMap<>();
 	// EH-20: обработчики, вызываемые после перезагрузки конфига командой
 	private static final Map<Class<?>, Runnable> RELOAD_HOOKS = new ConcurrentHashMap<>();
 
@@ -31,19 +31,21 @@ public final class ConfigUtils
 	public static Set<String> reloadAllConfigs()
 	{
 		Set<String> configNames = new TreeSet<>();
-		for (Class<?> configClass : LOADED_CONFIG_CLASSES)
+		for (Map.Entry<Class<?>, String> configEntry : LOADED_CONFIGS.entrySet())
 		{
+			Class<?> configClass = configEntry.getKey();
+			String configName = configEntry.getValue();
 			try
 			{
-				readConfig(configClass, true);
-				configNames.add(getConfigName(configClass));
+				readConfig(configClass, configName, true);
+				configNames.add(configName);
 				Runnable hook = RELOAD_HOOKS.get(configClass);
 				if (hook != null)
 					hook.run();
 			}
 			catch (Throwable throwable)
 			{
-				EventHelper.LOGGER.error("Failed reloading config {}", getConfigName(configClass), throwable);
+				EventHelper.LOGGER.error("Failed reloading config {}", configName, throwable);
 			}
 		}
 		return configNames;
@@ -92,8 +94,11 @@ public final class ConfigUtils
 
 	public static void readConfig(@Nonnull Class<?> configClass, @Nonnull String configName, boolean reload)
 	{
-		if (!LOADED_CONFIG_CLASSES.add(configClass) && !reload)
+		String previousConfigName = LOADED_CONFIGS.putIfAbsent(configClass, configName);
+		if (previousConfigName != null && !reload)
 			return;
+		if (reload)
+			LOADED_CONFIGS.put(configClass, configName);
 
 		Configuration cfg = getConfig(configName);
 		try
@@ -237,7 +242,7 @@ public final class ConfigUtils
 					}
 					catch (IllegalArgumentException e)
 					{
-						e.printStackTrace();
+						EventHelper.LOGGER.error("Invalid enum value {} for property {} in config {}", valueName, name, cfg.getConfigFile().getName(), e);
 					}
 				}
 				else if (annotationType == ConfigStringCollection.class)
