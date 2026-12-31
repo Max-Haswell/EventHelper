@@ -36,16 +36,41 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      - name: Diagnose toolchain (result is shown as an annotation)
+        run: |
+          set +e
+          fg_meta=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/gradle/ForgeGradle/1.2-SNAPSHOT/maven-metadata.xml)
+          fg_release=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/gradle/ForgeGradle/2.0.2/maven-metadata.xml)
+          userdev=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-userdev.jar)
+          old_domain=$(curl -s -o /dev/null -w '%{http_code}' http://files.minecraftforge.net/maven/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-userdev.jar)
+          echo "::error::DIAG fg_1.2_snapshot=$fg_meta fg_2.0.2=$fg_release userdev=$userdev files.minecraftforge.net=$old_domain"
+          ./gradlew --version 2>&1 | tail -5
+
       - name: Set up ForgeGradle workspace
-        run: ./gradlew setupCIWorkspace --no-daemon --stacktrace
+        id: setup
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew setupCIWorkspace --no-daemon --stacktrace 2>&1 | tee setup.log
 
       - name: Build
-        run: ./gradlew build --no-daemon --stacktrace
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Report failure as annotation
+        if: steps.setup.outcome != 'success' || steps.build.outcome != 'success'
+        run: |
+          echo "::error::SETUP/GRADLE FAILURE: $(tail -n 60 setup.log build.log 2>/dev/null | tr '\n' '|' | cut -c1-60000)"
+          exit 1
 
       - name: Collect jars
         run: |
           mkdir -p dist
           cp build/libs/*.jar dist/
+          ls -la dist
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
