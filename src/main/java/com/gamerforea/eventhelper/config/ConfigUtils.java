@@ -77,15 +77,18 @@ public final class ConfigUtils
 	}
 
 	/**
-	 * Возвращает кэшированный конфиг. При {@code reload = true} файл перечитывается с диска,
-	 * а прежний экземпляр {@link Configuration} заменяется новым: несколько экземпляров на один
-	 * и тот же файл затирали бы изменения друг друга при {@code save()}.
+	 * Возвращает кэшированный конфиг - один экземпляр {@link Configuration} на файл.
+	 *
+	 * <p>При {@code reload = true} файл перечитывается тем же экземпляром через
+	 * {@link Configuration#load()}: Forge заново разбирает файл целиком. Подменять экземпляр
+	 * нельзя - моды держат ссылку, полученную из {@link #getConfig(String)}, и после подмены
+	 * продолжали бы читать старые значения и затирать файл своим {@code save()}.</p>
 	 */
 	@Nonnull
 	public static synchronized Configuration getConfig(@Nonnull String cfgName, boolean reload)
 	{
 		Configuration cfg = CONFIGS.get(cfgName);
-		if (cfg == null || reload)
+		if (cfg == null)
 		{
 			File file = new File(EventHelper.cfgDir, cfgName + ".cfg");
 			// Каталог Events/ может отсутствовать (свежая установка): Configuration сам его
@@ -98,6 +101,11 @@ public final class ConfigUtils
 			cfg.load();
 			CONFIGS.put(cfgName, cfg);
 		}
+		else if (reload)
+		{
+			cfg.load();
+		}
+
 		return cfg;
 	}
 

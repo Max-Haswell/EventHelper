@@ -65,7 +65,9 @@ public final class ItemBlockList
 	public boolean isEmpty()
 	{
 		this.load();
-		return this.items.isEmpty() && this.blocks.isEmpty();
+		// Реестры ещё не готовы: список не пуст, а неизвестен - не даём вызывающему
+		// сделать вывод "ограничений нет" по пустому списку.
+		return this.loaded && this.items.isEmpty() && this.blocks.isEmpty();
 	}
 
 	public boolean contains(@Nullable ItemStack stack)
@@ -87,48 +89,66 @@ public final class ItemBlockList
 
 	private void load()
 	{
-		if (!this.loaded)
+		if (this.loaded)
+			return;
+
+		// Реестры игры заполняются не сразу: если разобрать список раньше (например,
+		// при чтении конфига в preInit), он навсегда останется пустым.
+		if (!Loader.instance().hasReachedState(LoaderState.AVAILABLE))
 		{
-			// Реестры игры заполняются не сразу: если разобрать список раньше (например,
-			// при чтении конфига в preInit), он навсегда останется пустым.
-			if (!Loader.instance().hasReachedState(LoaderState.AVAILABLE))
+			if (!this.warnedNotReady)
 			{
-				if (!this.warnedNotReady)
-				{
-					this.warnedNotReady = true;
-					EventHelper.LOGGER.warn("Item/block list requested before game registries are ready, loading deferred");
-				}
-				return;
+				this.warnedNotReady = true;
+				EventHelper.LOGGER.warn("Item/block list requested before game registries are ready, loading deferred");
 			}
+			return;
+		}
 
-			this.loaded = true;
+		FMLControlledNamespacedRegistry<Item> itemRegistry = GameData.getItemRegistry();
+		FMLControlledNamespacedRegistry<Block> blockRegistry = GameData.getBlockRegistry();
 
-			FMLControlledNamespacedRegistry<Item> itemRegistry = GameData.getItemRegistry();
-			FMLControlledNamespacedRegistry<Block> blockRegistry = GameData.getBlockRegistry();
+		// Разбор идёт в локальные карты, а this.loaded ставится только в самом конце:
+		// раньше флаг поднимался до разбора, и список, на котором разбор прервался
+		// исключением, больше никогда не перечитывался (оставался полупустым).
+		Map<Item, TIntSet> items = new HashMap<>();
+		Map<Block, TIntSet> blocks = new HashMap<>();
 
-			for (String s : this.rawSet)
+		for (String raw : this.rawSet)
+		{
+			String s = raw.trim();
+			if (s.isEmpty())
+				continue;
+
+			try
 			{
-				s = s.trim();
-				if (!s.isEmpty())
-				{
-					String[] parts = StringUtils.split(s, SEPARATOR);
-					if (parts != null && parts.length > 0)
-					{
-						String name = parts[0];
-						int meta = parts.length > 1 ? safeParseInt(parts[1]) : ALL_META;
-						Item item = itemRegistry.getObject(name);
-						if (item != null)
-							put(this.items, item, meta);
-						Block block = blockRegistry.getObject(name);
-						if (block != null && block != Blocks.air)
-							put(this.blocks, block, meta);
+				String[] parts = StringUtils.split(s, SEPARATOR);
+				if (parts == null || parts.length == 0)
+					continue;
 
-						if (EventHelper.debug && item == null && (block == null || block == Blocks.air))
-							EventHelper.LOGGER.warn("Item/block {} not found", name);
-					}
-				}
+				String name = parts[0];
+				int meta = parts.length > 1 ? safeParseInt(parts[1]) : ALL_META;
+				Item item = itemRegistry.getObject(name);
+				Block block = blockRegistry.getObject(name);
+
+				if (item != null)
+					put(items, item, meta);
+				if (block != null && block != Blocks.air)
+					put(blocks, block, meta);
+
+				if (EventHelper.debug && item == null && (block == null || block == Blocks.air))
+					EventHelper.LOGGER.warn("Item/block {} not found", name);
+			}
+			catch (Throwable throwable)
+			{
+				EventHelper.LOGGER.warn("Failed parsing item/block entry '{}': {}", s, String.valueOf(throwable));
 			}
 		}
+
+		this.items.clear();
+		this.items.putAll(items);
+		this.blocks.clear();
+		this.blocks.putAll(blocks);
+		this.loaded = true;
 	}
 
 	private static <K> boolean put(Map<K, TIntSet> map, K key, int value)

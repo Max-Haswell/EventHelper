@@ -93,8 +93,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # повторный прогон по тому же тегу не должен падать: пересоздаём релиз
-          gh release delete "${GITHUB_REF_NAME}" --yes --cleanup-tag=false || true
-          gh release create "${GITHUB_REF_NAME}" dist/*.jar \
-            --title "EventHelper - ${GITHUB_REF_NAME}" \
-            --notes-file notes.md
+          tag="${GITHUB_REF_NAME}"
+          # Повторный прогон по тому же тегу не должен падать, но и не должен оставлять
+          # сервер без релиза: раньше релиз удалялся перед созданием, и падение
+          # gh release create означало, что релиза больше нет вовсе.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.jar --clobber
+            gh release edit "$tag" --title "EventHelper - $tag" --notes-file notes.md
+          else
+            gh release create "$tag" dist/*.jar \
+              --title "EventHelper - $tag" \
+              --notes-file notes.md
+          fi

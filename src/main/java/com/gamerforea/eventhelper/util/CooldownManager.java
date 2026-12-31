@@ -48,30 +48,51 @@ public class CooldownManager<T>
 
 	public boolean canAdd(@Nonnull T key)
 	{
-		return this.cooldown <= 0 || !this.cooldowns.containsKey(key);
+		if (this.cooldown <= 0)
+			return true;
+
+		// Карта меняется из тика и из вызывающего кода (мод может спрашивать кулдаун
+		// из асинхронной задачи) - без блокировки это порча структуры/ConcurrentModificationException.
+		synchronized (this.cooldowns)
+		{
+			return !this.cooldowns.containsKey(key);
+		}
 	}
 
 	public boolean add(@Nonnull T key)
 	{
 		if (this.cooldown <= 0)
 			return true;
-		if (this.canAdd(key))
+
+		synchronized (this.cooldowns)
 		{
+			if (this.cooldowns.containsKey(key))
+				return false;
+
 			this.cooldowns.put(key, this.cooldown);
 			return true;
 		}
-		return false;
 	}
 
 	public long getCooldown(@Nonnull T key)
 	{
-		return this.cooldown <= 0 ? 0 : this.cooldowns.get(key);
+		if (this.cooldown <= 0)
+			return 0;
+
+		synchronized (this.cooldowns)
+		{
+			return this.cooldowns.get(key);
+		}
 	}
 
 	@SubscribeEvent
 	public void onTick(TickEvent.ServerTickEvent event)
 	{
-		if (event.phase == TickEvent.Phase.END)
+		if (event.phase != TickEvent.Phase.END)
+			return;
+
+		synchronized (this.cooldowns)
+		{
 			for (TObjectLongIterator<T> iterator = this.cooldowns.iterator(); iterator.hasNext(); )
 			{
 				iterator.advance();
@@ -81,5 +102,6 @@ public class CooldownManager<T>
 				else
 					iterator.setValue(timer);
 			}
+		}
 	}
 }
