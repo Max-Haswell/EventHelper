@@ -1,13 +1,13 @@
 # Исправления по итогам анализа
 
-Ветка: `arena/56693438-eventhelper` · База: `f8644a4` (1.7.10-1.13.1) · Новая версия: **1.7.10-1.14.0**
+Ветка: `arena/56693438-eventhelper` · База: `f8644a4` (1.7.10-1.13.1) · Версия: **v1** (тег `v1`)
 
 Изменено 16 файлов, +487/−103 строк. Все правки — в рабочем дереве (не закоммичены).
 
 > **Проверка:** компиляция подтверждена автоматической сборкой GitHub Actions
 > (`./gradlew setupCIWorkspace build` на JDK 8 + ForgeGradle 1.2), артефакты опубликованы в релизе
-> [`v1`](https://github.com/Max-Haswell/EventHelper/releases/tag/v1): `EventHelper-1.jar`,
-> `EventHelper-1-dev.jar`, `EventHelper-1-sources.jar`. Дополнительно все 51 файл проверены
+> [`v1`](https://github.com/Max-Haswell/EventHelper/releases/tag/v1): `EventHelper-v1.jar`,
+> `EventHelper-v1-dev.jar`, `EventHelper-v1-sources.jar`. Дополнительно все 51 файл проверены
 > синтаксическим парсером, а используемые API (Bukkit 1.7.10, FML 1.7.10, Forge 1.7.10, WG 6.1, GPP 13.3)
 > сверены с исходниками из `lib/` и репозитория Forge.
 >

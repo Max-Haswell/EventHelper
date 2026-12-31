@@ -82,6 +82,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # повторный прогон по тому же тегу не должен падать: пересоздаём релиз
+          gh release delete "${GITHUB_REF_NAME}" --yes --cleanup-tag=false || true
           gh release create "${GITHUB_REF_NAME}" dist/*.jar \
             --title "EventHelper ${GITHUB_REF_NAME}" \
             --generate-notes
