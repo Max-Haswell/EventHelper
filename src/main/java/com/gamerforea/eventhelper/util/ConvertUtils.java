@@ -10,18 +10,29 @@ import org.bukkit.Bukkit;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class ConvertUtils
 {
 	private static final Set<String> WARNED_WORLDS = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+	private static final Set<Integer> WARNED_DIMENSIONS = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
+	/**
+	 * Кэш «измерение -> имя Bukkit-мира»: поиск выполняется один раз на измерение,
+	 * а не в каждом вызове из горячего пути (проверки ломания блоков, взрывы).
+	 */
+	private static final Map<Integer, String> DIMENSION_WORLDS = new ConcurrentHashMap<>();
+	private static final int UNKNOWN_DIMENSION = Integer.MIN_VALUE;
 
 	private static volatile Method getBukkitEntity;
 	private static volatile Method asCraftMirror;
+	private static volatile Method getHandle;
 	private static volatile boolean initialized;
 	private static volatile String usedCraftPackage;
 	private static volatile String failedCraftPackage;
@@ -37,18 +48,138 @@ public final class ConvertUtils
 		return (Player) entityMethod().invoke(player);
 	}
 
+	/**
+	 * Возвращает Bukkit-мир, соответствующий этому измерению, либо {@code null}, если такого
+	 * мира нет (тогда все потребители работают fail-closed).
+	 *
+	 * <p>Имя мира брать из {@code getWorldInfo().getWorldName()} нельзя: в 1.7.10 Нижний мир
+	 * и Энд создаются с тем же именем level.dat, что и обычный мир, поэтому для них возвращался
+	 * <b>оверворлд</b> — проверки регионов и Bukkit-события уходили в чужой мир (обход защиты).
+	 * Теперь мир ищется по {@code provider.dimensionId}, а имя используется только как фолбэк.</p>
+	 */
 	@Nullable
 	public static org.bukkit.World toBukkitWorld(World world)
 	{
 		if (world == null)
 			return null;
 
-		String worldName = world.getWorldInfo().getWorldName();
-		org.bukkit.World bukkitWorld = Bukkit.getWorld(worldName);
-		if (bukkitWorld == null && WARNED_WORLDS.add(worldName))
-			EventHelper.LOGGER.error("Bukkit world '{}' not found: region checks and Bukkit events are blocked for it (fail-closed)", worldName);
+		int dimension = world.provider.dimensionId;
 
-		return bukkitWorld;
+		String cachedName = DIMENSION_WORLDS.get(dimension);
+		if (cachedName != null)
+		{
+			org.bukkit.World cached = getWorld(cachedName);
+			if (cached != null)
+				return cached;
+
+			// Мир выгрузили/переименовали - разрешаем заново.
+			DIMENSION_WORLDS.remove(dimension, cachedName);
+		}
+
+		org.bukkit.World bukkitWorld = resolveBukkitWorld(world, dimension);
+		if (bukkitWorld != null)
+		{
+			DIMENSION_WORLDS.put(dimension, bukkitWorld.getName());
+			return bukkitWorld;
+		}
+
+		String worldName = world.getWorldInfo().getWorldName();
+		if (WARNED_WORLDS.add(worldName))
+			EventHelper.LOGGER.error("Bukkit world '{}' (dimension {}) not found: region checks and Bukkit events are blocked for it (fail-closed)", worldName, dimension);
+
+		return null;
+	}
+
+	@Nullable
+	private static org.bukkit.World resolveBukkitWorld(@Nonnull World world, int dimension)
+	{
+		String worldName = world.getWorldInfo().getWorldName();
+		org.bukkit.World byName = getWorld(worldName);
+		if (byName != null && dimensionOf(byName) == dimension)
+			return byName;
+
+		for (org.bukkit.World candidate : getWorlds())
+		{
+			if (dimensionOf(candidate) == dimension)
+				return candidate;
+		}
+
+		if (byName != null && WARNED_DIMENSIONS.add(dimension))
+			EventHelper.LOGGER.warn("Bukkit world for dimension {} not found, falling back to the world named '{}': region checks may use the wrong world", dimension, worldName);
+
+		return byName;
+	}
+
+	/**
+	 * Измерение Bukkit-мира. Отдельного API в 1.7.10 нет, поэтому берётся NMS-мир
+	 * через {@code CraftWorld#getHandle()}.
+	 */
+	private static int dimensionOf(@Nonnull org.bukkit.World bukkitWorld)
+	{
+		try
+		{
+			Method method = handleMethod(bukkitWorld);
+			if (method == null)
+				return UNKNOWN_DIMENSION;
+
+			Object handle = method.invoke(bukkitWorld);
+			return handle instanceof World ? ((World) handle).provider.dimensionId : UNKNOWN_DIMENSION;
+		}
+		catch (Throwable throwable)
+		{
+			return UNKNOWN_DIMENSION;
+		}
+	}
+
+	@Nullable
+	private static Method handleMethod(@Nonnull org.bukkit.World bukkitWorld)
+	{
+		Method method = getHandle;
+		if (method != null)
+			return method;
+
+		try
+		{
+			method = bukkitWorld.getClass().getMethod("getHandle");
+			method.setAccessible(true);
+			getHandle = method;
+			return method;
+		}
+		catch (Throwable throwable)
+		{
+			EventHelper.error(throwable, "Failed resolving CraftWorld#getHandle: worlds are resolved by name");
+			return null;
+		}
+	}
+
+	@Nullable
+	private static org.bukkit.World getWorld(@Nullable String name)
+	{
+		if (name == null)
+			return null;
+
+		try
+		{
+			return Bukkit.getWorld(name);
+		}
+		catch (Throwable throwable)
+		{
+			// Сервер ещё не поднялся: Bukkit.getServer() == null.
+			return null;
+		}
+	}
+
+	@Nonnull
+	private static List<org.bukkit.World> getWorlds()
+	{
+		try
+		{
+			return Bukkit.getWorlds();
+		}
+		catch (Throwable throwable)
+		{
+			return Collections.emptyList();
+		}
 	}
 
 	public static org.bukkit.inventory.ItemStack toBukkitItemStackMirror(ItemStack stack) throws Exception

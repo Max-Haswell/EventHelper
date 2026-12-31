@@ -145,9 +145,12 @@ public final class ExplosionByPlayer extends Explosion
 				{
 					if (i == 0 || i == 15 || j == 0 || j == 15 || k == 0 || k == 15)
 					{
-						double distanceX = i / 30F - 1F;
-						double distanceY = j / 30F - 1F;
-						double distanceZ = k / 30F - 1F;
+						// Ванильная формула (Explosion#doExplosionA): компоненты луча лежат в [-1, 1].
+						// Было i / 30F - 1F, то есть [-1, -0.5] - все лучи смотрели в один октант,
+						// и взрыв выгрызал узкий конус вместо сферы.
+						double distanceX = i / 15.0F * 2.0F - 1.0F;
+						double distanceY = j / 15.0F * 2.0F - 1.0F;
+						double distanceZ = k / 15.0F * 2.0F - 1.0F;
 						double distance = Math.sqrt(distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ);
 						distanceX /= distance;
 						distanceY /= distance;

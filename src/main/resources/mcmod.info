@@ -1,0 +1,17 @@
+[
+{
+  "modid": "EventHelper",
+  "name": "EventHelper",
+  "description": "Server-side library for Forge mods: asks Bukkit protection plugins (WorldGuard, GriefPreventionPlus) about regions and fires Bukkit events for mod actions.",
+  "version": "${version}",
+  "mcversion": "${mcversion}",
+  "url": "https://github.com/Max-Haswell/EventHelper",
+  "updateUrl": "",
+  "authorList": [ "GamerForea", "Max-Haswell" ],
+  "credits": "Original EventHelper by GamerForea",
+  "logoFile": "",
+  "screenshots": [],
+  "parent": "",
+  "useDependencyInformation": false
+}
+]

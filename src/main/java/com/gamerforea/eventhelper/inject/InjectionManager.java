@@ -6,6 +6,7 @@ import com.gamerforea.eventhelper.inject.wg.WGInjection;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -54,12 +55,21 @@ public final class InjectionManager
 			return;
 		}
 
-		// Плагин загружен, но заинжектить его не удалось: молча отключать защиту нельзя.
-		if (Bukkit.getPluginManager().getPlugin(pluginName) != null)
+		Plugin plugin = Bukkit.getPluginManager().getPlugin(pluginName);
+		if (plugin == null)
+			return;
+
+		if (!plugin.isEnabled())
 		{
-			failed = true;
-			EventHelper.LOGGER.error("Failed to hook into {}: region protection through this plugin is DISABLED", pluginName);
+			// Плагин установлен, но выключен: он регионы не защищает, поэтому и проверять нечего.
+			// Раньше это переводило всю проверку в fail-closed и запрещало модам всё.
+			EventHelper.LOGGER.warn("Plugin {} is installed but disabled: its regions are not checked", pluginName);
+			return;
 		}
+
+		// Плагин включён, но заинжектить его не удалось: молча отключать защиту нельзя.
+		failed = true;
+		EventHelper.LOGGER.error("Failed to hook into {}: region protection through this plugin is DISABLED", pluginName);
 	}
 
 	/**

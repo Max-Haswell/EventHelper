@@ -14,7 +14,9 @@ final class LoadBalancerAPIProvider
 {
 	private static ILoadBalancerAPI loadBalancerAPI;
 
-	public static ILoadBalancerAPI getLoadBalancerAPI()
+	// Несколько модов могут обратиться к API одновременно (например, из своих потоков):
+	// без synchronized каждая сторона могла получить свой экземпляр провайдера.
+	public static synchronized ILoadBalancerAPI getLoadBalancerAPI()
 	{
 		if (loadBalancerAPI != null)
 			return loadBalancerAPI;
@@ -30,7 +32,7 @@ final class LoadBalancerAPIProvider
 		}
 
 		ILoadBalancerAPI implementation = Collections.max(implementations, Comparator.comparingInt(ILoadBalancerAPI::getPriority));
-		logger.warn("LoadBalancerAPI implementation found: " + implementation.getClass().getName());
+		logger.info("LoadBalancerAPI implementation found: " + implementation.getClass().getName());
 		return loadBalancerAPI = implementation;
 	}
 }

@@ -47,6 +47,20 @@ dependencies {
 	compile name: 'GriefPreventionPlus-13.3'
 }
 
+// Версия мода в списке модов FML и без предупреждения "mcmod.info not found".
+processResources {
+	inputs.property "version", project.version
+
+	from(sourceSets.main.resources.srcDirs) {
+		include 'mcmod.info'
+		expand 'version': project.version, 'mcversion': '1.7.10'
+	}
+
+	from(sourceSets.main.resources.srcDirs) {
+		exclude 'mcmod.info'
+	}
+}
+
 task devJar(type: Jar) {
 	classifier = 'dev'
 	from sourceSets.main.output
