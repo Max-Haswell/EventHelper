@@ -37,7 +37,7 @@ jobs:
         run: chmod +x ./gradlew
 
       # ForgeGradle 1.2 downloads Minecraft 1.7.10 from the long-dead
-      # http://s3.amazonaws.com/Minecraft.Download/... URL. We serve the jar locally
+      # http://s3.amazonaws.com/Minecraft.Download/... URL. We serve the jars locally
       # and point s3.amazonaws.com to localhost, so the legacy URL keeps working.
       - name: Serve Minecraft 1.7.10 jars for the legacy ForgeGradle URL
         run: |
@@ -49,44 +49,20 @@ jobs:
           curl -fsSL "$version_json" -o "$base/1.7.10.json"
           curl -fsSL "$(jq -r '.downloads.client.url' "$base/1.7.10.json")" -o "$base/1.7.10.jar"
           curl -fsSL "$(jq -r '.downloads.server.url' "$base/1.7.10.json")" -o "$base/minecraft_server.1.7.10.jar"
-          # ForgeGradle 1.2 asks for several different file names for the same two jars
+          # ForgeGradle 1.2 requests the same jars under several file names
           cp "$base/1.7.10.jar" "$base/1.7.10_client.jar"
           cp "$base/minecraft_server.1.7.10.jar" "$base/1.7.10_server.jar"
           cp "$base/minecraft_server.1.7.10.jar" "$base/minecraft_server-1.7.10.jar"
-          ls -la "$base"
           sudo nohup python3 -m http.server 80 --directory /tmp/mc >/tmp/mc-http.log 2>&1 &
           echo "127.0.0.1 s3.amazonaws.com" | sudo tee -a /etc/hosts
           sleep 1
           curl -fsSI http://s3.amazonaws.com/Minecraft.Download/versions/1.7.10/1.7.10.jar | head -1
 
-      - name: Diagnose toolchain (shown as annotations)
-        run: |
-          set +e
-          fg_meta=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/gradle/ForgeGradle/1.2-SNAPSHOT/maven-metadata.xml)
-          userdev=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-userdev.jar)
-          echo "::error::DIAG fg_1.2_snapshot=$fg_meta userdev=$userdev"
-          ./gradlew --version 2>&1 | tail -4
-
       - name: Set up ForgeGradle workspace
-        id: setup
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          ./gradlew setupCIWorkspace --no-daemon --stacktrace 2>&1 | tee setup.log
+        run: ./gradlew setupCIWorkspace --no-daemon --stacktrace
 
       - name: Build
-        id: build
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
-
-      - name: Report failure as annotation
-        if: steps.setup.outcome != 'success' || steps.build.outcome != 'success'
-        run: |
-          msg=$(grep -v -E '^[[:space:]]+(at |\.\.\.)' setup.log build.log 2>/dev/null | tail -n 80 | tr '\n' '|' | cut -c1-60000)
-          echo "::error::GRADLE FAILURE: $msg"
-          exit 1
+        run: ./gradlew build --no-daemon --stacktrace
 
       - name: Collect jars
         run: |
