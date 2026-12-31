@@ -36,15 +36,32 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Diagnose toolchain (result is shown as an annotation)
+      # ForgeGradle 1.2 downloads Minecraft 1.7.10 from the long-dead
+      # http://s3.amazonaws.com/Minecraft.Download/... URL. We serve the jar locally
+      # and point s3.amazonaws.com to localhost, so the legacy URL keeps working.
+      - name: Serve Minecraft 1.7.10 jars for the legacy ForgeGradle URL
+        run: |
+          set -euo pipefail
+          base=/tmp/mc/Minecraft.Download/versions/1.7.10
+          mkdir -p "$base"
+          manifest=https://launchermeta.mojang.com/mc/game/version_manifest_v2.json
+          version_json=$(curl -fsSL "$manifest" | jq -r '.versions[] | select(.id=="1.7.10") | .url')
+          curl -fsSL "$version_json" -o "$base/1.7.10.json"
+          curl -fsSL "$(jq -r '.downloads.client.url' "$base/1.7.10.json")" -o "$base/1.7.10.jar"
+          curl -fsSL "$(jq -r '.downloads.server.url' "$base/1.7.10.json")" -o "$base/1.7.10_server.jar"
+          ls -la "$base"
+          sudo nohup python3 -m http.server 80 --directory /tmp/mc >/tmp/mc-http.log 2>&1 &
+          echo "127.0.0.1 s3.amazonaws.com" | sudo tee -a /etc/hosts
+          sleep 1
+          curl -fsSI http://s3.amazonaws.com/Minecraft.Download/versions/1.7.10/1.7.10.jar | head -1
+
+      - name: Diagnose toolchain (shown as annotations)
         run: |
           set +e
           fg_meta=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/gradle/ForgeGradle/1.2-SNAPSHOT/maven-metadata.xml)
-          fg_release=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/gradle/ForgeGradle/2.0.2/maven-metadata.xml)
           userdev=$(curl -s -o /dev/null -w '%{http_code}' https://maven.minecraftforge.net/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-userdev.jar)
-          old_domain=$(curl -s -o /dev/null -w '%{http_code}' http://files.minecraftforge.net/maven/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-userdev.jar)
-          echo "::error::DIAG fg_1.2_snapshot=$fg_meta fg_2.0.2=$fg_release userdev=$userdev files.minecraftforge.net=$old_domain"
-          ./gradlew --version 2>&1 | tail -5
+          echo "::error::DIAG fg_1.2_snapshot=$fg_meta userdev=$userdev"
+          ./gradlew --version 2>&1 | tail -4
 
       - name: Set up ForgeGradle workspace
         id: setup
@@ -63,7 +80,8 @@ jobs:
       - name: Report failure as annotation
         if: steps.setup.outcome != 'success' || steps.build.outcome != 'success'
         run: |
-          echo "::error::SETUP/GRADLE FAILURE: $(tail -n 60 setup.log build.log 2>/dev/null | tr '\n' '|' | cut -c1-60000)"
+          msg=$(grep -v -E '^[[:space:]]+(at |\.\.\.)' setup.log build.log 2>/dev/null | tail -n 80 | tr '\n' '|' | cut -c1-60000)
+          echo "::error::GRADLE FAILURE: $msg"
           exit 1
 
       - name: Collect jars
