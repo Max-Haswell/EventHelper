@@ -304,7 +304,14 @@ public final class EventUtils
 			if (bWorld == null)
 				return false;
 
-			return InjectionManager.isPrivateMember(bWorld, toBukkitEntity(player), x, y, z);
+			// Раньше null уходил внутрь плагина: WorldGuard падал с NPE в своём коде
+			// (wrapPlayer(null)), GriefPreventionPlus отвечал "нельзя". Ответ был тот же,
+			// но причина в логе терялась.
+			Player bPlayer = toBukkitEntity(player);
+			if (bPlayer == null)
+				return false;
+
+			return InjectionManager.isPrivateMember(bWorld, bPlayer, x, y, z);
 		}
 		catch (Throwable throwable)
 		{
@@ -334,7 +341,11 @@ public final class EventUtils
 			if (bWorld == null)
 				return false;
 
-			return InjectionManager.isPrivateOwner(bWorld, toBukkitEntity(player), x, y, z);
+			Player bPlayer = toBukkitEntity(player);
+			if (bPlayer == null)
+				return false;
+
+			return InjectionManager.isPrivateOwner(bWorld, bPlayer, x, y, z);
 		}
 		catch (Throwable throwable)
 		{

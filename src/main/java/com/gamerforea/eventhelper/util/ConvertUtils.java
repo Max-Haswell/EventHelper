@@ -21,8 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class ConvertUtils
 {
-	private static final Set<String> WARNED_WORLDS = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
 	private static final Set<Integer> WARNED_DIMENSIONS = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
+	private static final Set<Integer> WARNED_MISSING_WORLDS = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
 	/**
 	 * Кэш «измерение -> имя Bukkit-мира»: поиск выполняется один раз на измерение,
 	 * а не в каждом вызове из горячего пути (проверки ломания блоков, взрывы).
@@ -84,7 +84,10 @@ public final class ConvertUtils
 		}
 
 		String worldName = world.getWorldInfo().getWorldName();
-		if (WARNED_WORLDS.add(worldName))
+		// Ключ - измерение, а не имя мира: getWorldInfo().getWorldName() возвращает имя
+		// level.dat, одинаковое для всех измерений сервера, поэтому ошибка печаталась только
+		// для первого ненайденного мира, а остальные измерения блокировались молча.
+		if (WARNED_MISSING_WORLDS.add(dimension))
 			EventHelper.LOGGER.error("Bukkit world '{}' (dimension {}) not found: region checks and Bukkit events are blocked for it (fail-closed)", worldName, dimension);
 
 		return null;

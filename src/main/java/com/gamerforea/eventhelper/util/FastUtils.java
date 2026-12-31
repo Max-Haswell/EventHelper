@@ -14,6 +14,7 @@ import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ServerConfigurationManager;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -23,6 +24,7 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.UUID;
 import java.util.function.Function;
 
 public final class FastUtils
@@ -71,9 +73,20 @@ public final class FastUtils
 		if (server == null)
 			return false;
 
-		for (EntityPlayer playerOnline : (Iterable<EntityPlayer>) server.getConfigurationManager().playerEntityList)
+		ServerConfigurationManager manager = server.getConfigurationManager();
+		if (manager == null)
+			return false;
+
+		// Сравнение по UUID, а не через equals: Entity его не переопределяет, поэтому прежняя
+		// проверка узнавала только тот же самый объект. Игрок, полученный модом из другого
+		// места (по UUID, из сохранения, в обёртке), считался оффлайн - мод отказывался
+		// действовать от его лица и молча работал от фейкового игрока.
+		UUID playerId = player.getUniqueID();
+		for (EntityPlayer playerOnline : (Iterable<EntityPlayer>) manager.playerEntityList)
 		{
-			if (playerOnline.equals(player))
+			if (playerOnline == player)
+				return true;
+			if (playerId != null && playerId.equals(playerOnline.getUniqueID()))
 				return true;
 		}
 
@@ -173,10 +186,21 @@ public final class FastUtils
 		return thrower == null ? getFake(entity.worldObj, modFakeProfile) : thrower;
 	}
 
+	/**
+	 * Сервер, к которому привязываются фейковые игроки.
+	 *
+	 * <p>Раньше здесь возвращался {@code null} (несмотря на {@code @Nonnull}), и первый же
+	 * {@code getEntityWorld()} падал с {@link NullPointerException} без объяснения причины -
+	 * например, если мод спросил фейкового игрока на клиентской стороне.</p>
+	 */
 	@Nonnull
 	private static MinecraftServer getServer()
 	{
-		return FMLCommonHandler.instance().getMinecraftServerInstance();
+		MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
+		if (server == null)
+			throw new IllegalStateException("Minecraft server is not available: a fake player can only be created on the server side");
+
+		return server;
 	}
 
 	@Nonnull
