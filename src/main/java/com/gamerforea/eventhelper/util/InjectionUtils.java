@@ -10,7 +10,9 @@ import java.lang.reflect.Method;
 
 public final class InjectionUtils
 {
-	private static final Method defineClass;
+	private static volatile Method defineClass;
+	private static volatile Throwable defineClassFailure;
+	private static volatile boolean defineClassResolved;
 
 	// Need Inj subclass
 	public static Class<?> injectClass(String pluginName, Class<?> clazz)
@@ -28,7 +30,7 @@ public final class InjectionUtils
 				return null;
 			}
 			byte[] bytes = ByteStreams.toByteArray(in);
-			return (Class<?>) defineClass.invoke(plugin.getClass().getClassLoader(), null, bytes, 0, bytes.length);
+			return (Class<?>) requireDefineClass().invoke(plugin.getClass().getClassLoader(), null, bytes, 0, bytes.length);
 		}
 		catch (Throwable throwable)
 		{
@@ -37,16 +39,43 @@ public final class InjectionUtils
 		}
 	}
 
-	static
+	/**
+	 * Ленивое получение {@code ClassLoader#defineClass} вместо статического инициализатора:
+	 * раньше любая ошибка (например, {@code setAccessible} под запретом) превращала класс
+	 * в {@code NoClassDefFoundError} навсегда, и инъекции отключались без внятной причины.
+	 */
+	private static Method requireDefineClass() throws Throwable
 	{
-		try
+		if (defineClassResolved)
 		{
-			defineClass = ClassLoader.class.getDeclaredMethod("defineClass", String.class, byte[].class, int.class, int.class);
-			defineClass.setAccessible(true);
+			if (defineClass == null)
+				throw new IllegalStateException("ClassLoader#defineClass is not accessible", defineClassFailure);
+			return defineClass;
 		}
-		catch (Throwable throwable)
+
+		synchronized (InjectionUtils.class)
 		{
-			throw new ExceptionInInitializerError("Failed hooking ClassLoader.defineClass(String, byte[], int, int) method! " + throwable);
+			if (!defineClassResolved)
+			{
+				try
+				{
+					Method method = ClassLoader.class.getDeclaredMethod("defineClass", String.class, byte[].class, int.class, int.class);
+					method.setAccessible(true);
+					defineClass = method;
+				}
+				catch (Throwable throwable)
+				{
+					defineClassFailure = throwable;
+				}
+				finally
+				{
+					defineClassResolved = true;
+				}
+			}
 		}
+
+		if (defineClass == null)
+			throw new IllegalStateException("ClassLoader#defineClass is not accessible", defineClassFailure);
+		return defineClass;
 	}
 }

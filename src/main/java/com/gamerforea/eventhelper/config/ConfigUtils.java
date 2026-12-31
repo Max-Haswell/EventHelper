@@ -14,22 +14,33 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class ConfigUtils
 {
 	private static final String PACKAGE_DEFAULT = "default";
-	private static final Set<Class<?>> LOADED_CONFIG_CLASSES = new HashSet<>();
-	private static final Map<String, Configuration> CONFIGS = new HashMap<>();
+	private static final Set<Class<?>> LOADED_CONFIG_CLASSES = Collections.synchronizedSet(new HashSet<>());
+	private static final Map<String, Configuration> CONFIGS = new ConcurrentHashMap<>();
 
 	public static Set<String> reloadAllConfigs()
 	{
 		Set<String> configNames = new TreeSet<>();
-		for (Class<?> configClass : new ArrayList<>(LOADED_CONFIG_CLASSES))
+		Set<String> reloadedFiles = new HashSet<>();
+		Set<Class<?>> configClasses;
+		synchronized (LOADED_CONFIG_CLASSES)
+		{
+			configClasses = new HashSet<>(LOADED_CONFIG_CLASSES);
+		}
+
+		for (Class<?> configClass : configClasses)
 		{
 			try
 			{
 				String configName = getConfigName(configClass);
-				readConfig(configClass, true);
+				// Файл перечитывается один раз, даже если из него читаются несколько классов,
+				// а поля каждого класса перечитываются всегда.
+				LOADED_CONFIG_CLASSES.add(configClass);
+				readConfigProperties(getConfig(configName, reloadedFiles.add(configName)), configClass);
 				configNames.add(configName);
 			}
 			catch (Throwable throwable)
@@ -76,7 +87,14 @@ public final class ConfigUtils
 		Configuration cfg = CONFIGS.get(cfgName);
 		if (cfg == null || reload)
 		{
-			cfg = new Configuration(new File(EventHelper.cfgDir, cfgName + ".cfg"));
+			File file = new File(EventHelper.cfgDir, cfgName + ".cfg");
+			// Каталог Events/ может отсутствовать (свежая установка): Configuration сам его
+			// не создаёт, и настройки молча не сохранялись.
+			File dir = file.getParentFile();
+			if (dir != null && !dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory())
+				EventHelper.LOGGER.warn("Failed creating config directory {}", dir);
+
+			cfg = new Configuration(file);
 			cfg.load();
 			CONFIGS.put(cfgName, cfg);
 		}
@@ -103,7 +121,16 @@ public final class ConfigUtils
 		if (!LOADED_CONFIG_CLASSES.add(configClass) && !reload)
 			return;
 
-		Configuration cfg = getConfig(configName);
+		// Раньше флаг reload здесь терялся (getConfig без аргумента), и /reloadallconfigs
+		// перечитывал значения из уже загруженного в память Configuration, а не с диска.
+		readConfigProperties(getConfig(configName, reload), configClass);
+	}
+
+	/**
+	 * Перечитывает значения полей класса из уже загруженного {@link Configuration}.
+	 */
+	public static void readConfigProperties(@Nonnull Configuration cfg, @Nonnull Class<?> configClass)
+	{
 		try
 		{
 			for (Field field : configClass.getDeclaredFields())
@@ -235,7 +262,12 @@ public final class ConfigUtils
 					}
 					catch (IllegalArgumentException e)
 					{
-						e.printStackTrace();
+						// Опечатка в значении не должна печатать стектрейс и оставлять поле
+						// с неопределённым значением молча.
+						EventHelper.LOGGER.warn(
+							"Invalid value '{}' for enum property '{}' in config {}, keeping '{}'",
+							valueName, name, cfg.getConfigFile().getName(), defaultValue.name()
+						);
 					}
 				}
 				else if (annotationType == ConfigStringCollection.class)

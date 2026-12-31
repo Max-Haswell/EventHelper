@@ -9,8 +9,6 @@ import cpw.mods.fml.common.Mod.EventHandler;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraftforge.common.config.Configuration;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -30,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static net.minecraftforge.common.config.Configuration.CATEGORY_GENERAL;
 
-@SideOnly(Side.SERVER)
 @Mod(modid = "EventHelper", name = "EventHelper", version = "@VERSION@", acceptableRemoteVersions = "*")
 public final class EventHelper
 {
@@ -63,7 +60,19 @@ public final class EventHelper
 	@EventHandler
 	public final void serverStarted(FMLServerStartedEvent event)
 	{
-		Configuration cfg = ConfigUtils.getConfig(CORE_CONFIG_NAME, true);
+		applyPluginHooks();
+	}
+
+	/**
+	 * Применяет настройки plugins/pluginHooking и поднимает инъекции плагинов защиты.
+	 *
+	 * <p>Вынесено из {@link FMLServerStartedEvent}: раньше эти настройки читались только при
+	 * старте сервера, поэтому {@code /reloadallconfigs} рапортовал об успехе, а список плагинов
+	 * и хук регионов оставались прежними вплоть до перезапуска.</p>
+	 */
+	public static void applyPluginHooks()
+	{
+		Configuration cfg = ConfigUtils.getConfig(CORE_CONFIG_NAME);
 		String c = CATEGORY_GENERAL;
 		String[] plugins = cfg.getStringList("plugins", c, DEFAULT_PLUGINS, "Plugins for sending events");
 		boolean pluginHooking = cfg.getBoolean("pluginHooking", c, true, "Hooking plugins (allow checking regions)");
@@ -72,6 +81,12 @@ public final class EventHelper
 
 		HOOK_PLUGINS.clear();
 		PluginManager plManager = Bukkit.getPluginManager();
+		if (plManager == null)
+		{
+			LOGGER.warn("Bukkit plugin manager is not available: events are not sent to plugins");
+			return;
+		}
+
 		for (String plName : plugins)
 		{
 			Plugin plugin = plManager.getPlugin(plName);
@@ -83,6 +98,8 @@ public final class EventHelper
 
 		if (pluginHooking)
 			InjectionManager.init();
+		else
+			InjectionManager.reset();
 	}
 
 	/**
@@ -149,7 +166,9 @@ public final class EventHelper
 		if (debug)
 			LOGGER.error(new FormattedMessage(message, args), throwable);
 		else
-			LOGGER.error(message, args);
+			// Без debug стектрейс не печатается, но тип и текст исключения терять нельзя:
+			// иначе в логе остаётся сообщение без причины.
+			LOGGER.error("{} ({}: {})", new FormattedMessage(message, args), throwable.getClass().getName(), String.valueOf(throwable.getMessage()));
 	}
 
 	/**

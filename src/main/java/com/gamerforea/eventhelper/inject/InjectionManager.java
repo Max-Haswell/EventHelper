@@ -35,6 +35,17 @@ public final class InjectionManager
 			EventHelper.LOGGER.warn("No protection plugins hooked: region checks are unavailable");
 	}
 
+	/**
+	 * Сбрасывает состояние проверок (используется, когда pluginHooking выключили в конфиге
+	 * и перечитали настройки командой /reloadallconfigs).
+	 */
+	public static synchronized void reset()
+	{
+		injections.clear();
+		initialized = false;
+		failed = false;
+	}
+
 	private static void initInjection(String pluginName, PluginInjection injection)
 	{
 		if (injection != null)

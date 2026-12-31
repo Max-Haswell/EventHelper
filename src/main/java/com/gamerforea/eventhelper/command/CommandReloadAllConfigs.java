@@ -33,5 +33,10 @@ public final class CommandReloadAllConfigs extends CommandBase
 		// Ядро самого EventHelper не читается через аннотации, поэтому обновляем его отдельно.
 		EventHelper.reloadCoreConfig();
 		sender.addChatMessage(new ChatComponentText(EventHelper.CORE_CONFIG_NAME + " config has been reloaded"));
+
+		// plugins/pluginHooking применялись только при старте сервера: без этого вызова
+		// команда сообщала об успехе, а список плагинов и хук регионов оставались прежними.
+		EventHelper.applyPluginHooks();
+		sender.addChatMessage(new ChatComponentText("Plugin hooks have been reloaded"));
 	}
 }

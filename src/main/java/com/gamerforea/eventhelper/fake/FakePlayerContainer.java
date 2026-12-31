@@ -1,5 +1,6 @@
 package com.gamerforea.eventhelper.fake;
 
+import com.gamerforea.eventhelper.EventHelper;
 import com.gamerforea.eventhelper.util.EventUtils;
 import com.gamerforea.eventhelper.util.ExplosionByPlayer;
 import com.gamerforea.eventhelper.util.FastUtils;
@@ -181,6 +182,9 @@ public abstract class FakePlayerContainer
 
 	public final void readFromNBT(NBTTagCompound nbt)
 	{
+		// Профиль мог быть выставлен раньше (setRealPlayer) - иначе кэшированный фейковый
+		// игрок остался бы с прежним владельцем после чтения из NBT.
+		this.reset();
 		this.profile = readProfile(nbt, NBT_OWNER_NAME, NBT_OWNER_UUID);
 		if (this.profile == null)
 			this.profile = readProfile(nbt, "ownerName", "ownerUUID");
@@ -193,7 +197,18 @@ public abstract class FakePlayerContainer
 		{
 			String uuid = nbt.getString(uuidKey);
 			if (!uuid.isEmpty())
-				return new GameProfile(UUID.fromString(uuid), name);
+			{
+				try
+				{
+					return new GameProfile(UUID.fromString(uuid), name);
+				}
+				catch (IllegalArgumentException e)
+				{
+					// Битый UUID в NBT раньше вылетал исключением из readFromNBT, то есть
+					// ломал загрузку чанка/тайла. Теперь владелец просто игнорируется.
+					EventHelper.LOGGER.warn("Invalid owner UUID '{}' for fake player '{}', owner is reset", uuid, name);
+				}
+			}
 		}
 
 		return null;

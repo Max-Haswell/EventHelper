@@ -38,6 +38,11 @@ public final class EventUtils
 		try
 		{
 			Player bPlayer = toBukkitEntity(player);
+			// Мир может быть неизвестен Bukkit (toBukkitWorld вернул null): раньше это был NPE
+			// на каждый вызов в горячем пути, теперь - обычный fail-closed.
+			if (bPlayer == null || bPlayer.getWorld() == null)
+				return true;
+
 			BlockBreakEvent event = new BlockBreakEvent(bPlayer.getWorld().getBlockAt(x, y, z), bPlayer);
 			EventHelper.callEvent(event);
 			return event.isCancelled();
@@ -66,7 +71,12 @@ public final class EventUtils
 	{
 		try
 		{
-			EntityDamageByEntityEvent event = new EntityDamageByEntityEvent(toBukkitEntity(attacker), toBukkitEntity(victim), cause, damage);
+			org.bukkit.entity.Entity bAttacker = toBukkitEntity(attacker);
+			org.bukkit.entity.Entity bVictim = toBukkitEntity(victim);
+			if (bAttacker == null || bVictim == null)
+				return true;
+
+			EntityDamageByEntityEvent event = new EntityDamageByEntityEvent(bAttacker, bVictim, cause, damage);
 			EventHelper.callEvent(event);
 			return event.isCancelled();
 		}
@@ -83,6 +93,9 @@ public final class EventUtils
 		try
 		{
 			Player bPlayer = toBukkitEntity(player);
+			if (bPlayer == null || bPlayer.getWorld() == null)
+				return true;
+
 			PlayerInteractEvent event = new PlayerInteractEvent(bPlayer, Action.RIGHT_CLICK_BLOCK, toBukkitItemStackMirror(stack), bPlayer.getWorld().getBlockAt(x, y, z), toBukkitFace(side));
 			EventHelper.callEvent(event);
 			return event.isCancelled();
@@ -163,7 +176,7 @@ public final class EventUtils
 		{
 			BE bukkitEntity = entityConverter.apply(entity);
 			org.bukkit.World bToWorld = ConvertUtils.toBukkitWorld(toWorld);
-			if (bToWorld == null)
+			if (bukkitEntity == null || bToWorld == null)
 				return true;
 
 			Location from = bukkitEntity.getLocation();
@@ -176,7 +189,7 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed call {}: [Entity: {}, ToWorld: {}, ToX: {}, ToY: {}, ToZ: {}]", eventClass.getSimpleName(), String.valueOf(entity), toWorld.getWorldInfo().getWorldName(), toX, toY, toZ);
+			EventHelper.error(throwable, "Failed call {}: [Entity: {}, ToWorld: {}, ToX: {}, ToY: {}, ToZ: {}]", eventClass.getSimpleName(), String.valueOf(entity), worldName(toWorld), toX, toY, toZ);
 			return true;
 		}
 	}
@@ -188,7 +201,7 @@ public final class EventUtils
 			BE bukkitEntity = entityConverter.apply(entity);
 			org.bukkit.World bFromWorld = ConvertUtils.toBukkitWorld(fromWorld);
 			org.bukkit.World bToWorld = ConvertUtils.toBukkitWorld(toWorld);
-			if (bFromWorld == null || bToWorld == null)
+			if (bukkitEntity == null || bFromWorld == null || bToWorld == null)
 				return true;
 
 			Location entityLocation = bukkitEntity.getLocation();
@@ -200,9 +213,18 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed call {}: [Entity: {}, FromWorld: {}, FromX: {}, FromY: {}, FromZ: {}, ToWorld: {}, ToX: {}, ToY: {}, ToZ: {}]", eventClass.getSimpleName(), String.valueOf(entity), fromWorld.getWorldInfo().getWorldName(), fromX, fromY, fromZ, toWorld.getWorldInfo().getWorldName(), toX, toY, toZ);
+			EventHelper.error(throwable, "Failed call {}: [Entity: {}, FromWorld: {}, FromX: {}, FromY: {}, FromZ: {}, ToWorld: {}, ToX: {}, ToY: {}, ToZ: {}]", eventClass.getSimpleName(), String.valueOf(entity), worldName(fromWorld), fromX, fromY, fromZ, worldName(toWorld), toX, toY, toZ);
 			return true;
 		}
+	}
+
+	/**
+	 * Имя мира для логов: {@code world.getWorldInfo()} дал бы NPE, если мир равен null,
+	 * и исключение терялось бы уже внутри обработчика ошибки.
+	 */
+	private static String worldName(@Nullable World world)
+	{
+		return world == null ? "null" : String.valueOf(world.getWorldInfo().getWorldName());
 	}
 
 	public static boolean isInPrivate(@Nonnull World world, int x, int y, int z)
@@ -217,7 +239,7 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed check private: [World: {}, X: {}, Y: {}, Z: {}]", world.getWorldInfo().getWorldName(), x, y, z);
+			EventHelper.error(throwable, "Failed check private: [World: {}, X: {}, Y: {}, Z: {}]", worldName(world), x, y, z);
 			return true;
 		}
 	}

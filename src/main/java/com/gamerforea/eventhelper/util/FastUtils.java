@@ -67,7 +67,11 @@ public final class FastUtils
 		if (player instanceof FakePlayer)
 			return true;
 
-		for (EntityPlayer playerOnline : (Iterable<EntityPlayer>) getServer().getConfigurationManager().playerEntityList)
+		MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
+		if (server == null)
+			return false;
+
+		for (EntityPlayer playerOnline : (Iterable<EntityPlayer>) server.getConfigurationManager().playerEntityList)
 		{
 			if (playerOnline.equals(player))
 				return true;
@@ -106,7 +110,25 @@ public final class FastUtils
 	@Nonnull
 	public static FakePlayer getFake(@Nullable World world, @Nonnull GameProfile profile)
 	{
-		return getFake(world, FakePlayerFactory.get((WorldServer) (world == null ? getEntityWorld() : world), profile));
+		return getFake(world, FakePlayerFactory.get(getServerWorld(world), profile));
+	}
+
+	/**
+	 * {@link FakePlayerFactory} работает только с серверными мирами: клиентский мир (или мир,
+	 * не принадлежащий серверу) давал ClassCastException прямо в конструкторе фейкового игрока,
+	 * то есть ломал любой вызов из мода.
+	 */
+	@Nonnull
+	private static WorldServer getServerWorld(@Nullable World world)
+	{
+		if (world instanceof WorldServer)
+			return (WorldServer) world;
+
+		World entityWorld = getEntityWorld();
+		if (entityWorld instanceof WorldServer)
+			return (WorldServer) entityWorld;
+
+		throw new IllegalStateException("Server world is not available for a fake player");
 	}
 
 	@Nonnull

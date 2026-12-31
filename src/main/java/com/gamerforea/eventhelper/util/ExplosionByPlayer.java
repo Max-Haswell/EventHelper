@@ -9,6 +9,7 @@ import net.minecraft.enchantment.EnchantmentProtection;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.play.server.S27PacketExplosion;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
@@ -68,7 +69,12 @@ public final class ExplosionByPlayer extends Explosion
 	public final void doExplosionA()
 	{
 		if (!EventHelper.explosions)
+		{
+			// Конфиг выключает проверки регионов/плагинов, а не сами взрывы: раньше взрыв
+			// превращался в пустышку без урона и без разрушений.
+			super.doExplosionA();
 			return;
+		}
 
 		this.affectedBlockPositions.addAll(this.getPositions());
 		float size = this.explosionSize;
@@ -283,8 +289,16 @@ public final class ExplosionByPlayer extends Explosion
 
 			for (EntityPlayer target : (Iterable<EntityPlayer>) world.playerEntities)
 			{
-				if (target.getDistanceSq(x, y, z) < 4096)
-					((EntityPlayerMP) target).playerNetServerHandler.sendPacket(new S27PacketExplosion(x, y, z, size, explosion.affectedBlockPositions, (Vec3) explosion.func_77277_b().get(target)));
+				if (!(target instanceof EntityPlayerMP))
+					continue;
+
+				// У фейкового/отключённого игрока соединения нет: безусловный каст и вызов
+				// playerNetServerHandler давали NPE и роняли взрыв целиком.
+				NetHandlerPlayServer connection = ((EntityPlayerMP) target).playerNetServerHandler;
+				if (connection == null || target.getDistanceSq(x, y, z) >= 4096)
+					continue;
+
+				connection.sendPacket(new S27PacketExplosion(x, y, z, size, explosion.affectedBlockPositions, (Vec3) explosion.func_77277_b().get(target)));
 			}
 		}
 

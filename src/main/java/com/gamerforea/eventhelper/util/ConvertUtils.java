@@ -24,6 +24,8 @@ public final class ConvertUtils
 	private static volatile Method asCraftMirror;
 	private static volatile boolean initialized;
 	private static volatile String usedCraftPackage;
+	private static volatile String failedCraftPackage;
+	private static volatile IllegalStateException failure;
 
 	public static org.bukkit.entity.Entity toBukkitEntity(Entity entity) throws Exception
 	{
@@ -100,6 +102,12 @@ public final class ConvertUtils
 		if (initialized && craftPackage != null && craftPackage.equals(usedCraftPackage))
 			return;
 
+		// Ошибка рефлексии с тем же craftPackage уже известна: не тратим время на повторную
+		// попытку в горячем пути (проверки ломания блоков, взрывы), бросаем закэшированную.
+		IllegalStateException cached = failure;
+		if (cached != null && craftPackage != null && craftPackage.equals(failedCraftPackage))
+			throw cached;
+
 		initialized = false;
 		try
 		{
@@ -112,11 +120,16 @@ public final class ConvertUtils
 			getBukkitEntity = entityMethod;
 			asCraftMirror = mirrorMethod;
 			usedCraftPackage = craftPackage;
+			failure = null;
+			failedCraftPackage = null;
 			initialized = true;
 		}
 		catch (Throwable throwable)
 		{
-			throw new IllegalStateException("Failed hooking CraftBukkit methods (craftPackage = " + craftPackage + ')', throwable);
+			IllegalStateException error = new IllegalStateException("Failed hooking CraftBukkit methods (craftPackage = " + craftPackage + ')', throwable);
+			failure = error;
+			failedCraftPackage = craftPackage;
+			throw error;
 		}
 	}
 }

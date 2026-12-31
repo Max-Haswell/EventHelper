@@ -52,7 +52,19 @@ public final class NexusUtils
 	public static GameProfile getGameProfile(@Nonnull Class<?> modNexusClass)
 	{
 		ModNexus annotation = getModNexusAnnotation(modNexusClass);
-		return annotation.uuid().isEmpty() ? getGameProfile(annotation.name()) : getGameProfile(annotation.name(), UUID.fromString(annotation.uuid()));
+		if (annotation.uuid().isEmpty())
+			return getGameProfile(annotation.name());
+
+		try
+		{
+			return getGameProfile(annotation.name(), UUID.fromString(annotation.uuid()));
+		}
+		catch (IllegalArgumentException e)
+		{
+			// Опечатка в UUID раньше вылетала голым IllegalArgumentException без указания,
+			// чья это аннотация и что именно не так.
+			throw new IllegalArgumentException("Invalid uuid '" + annotation.uuid() + "' in @ModNexus annotation of class " + modNexusClass.getName(), e);
+		}
 	}
 
 	@Nonnull

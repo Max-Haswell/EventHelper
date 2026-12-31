@@ -88,10 +88,12 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 				else if (EventHelper.debug)
 					EventHelper.LOGGER.warn("Class {} is not assignable from {}", className, this.baseClass.getName());
 			}
-			catch (ClassNotFoundException e)
+			catch (Throwable throwable)
 			{
-				if (EventHelper.debug)
-					EventHelper.LOGGER.warn("Class {} not found", className);
+				// Не только ClassNotFoundException: у класса может отсутствовать зависимость
+				// (NoClassDefFoundError/LinkageError), и тогда рушилось чтение всего конфига.
+				if (EventHelper.debug || !(throwable instanceof ClassNotFoundException))
+					EventHelper.LOGGER.warn("Failed loading class {}: {}", className, throwable.toString());
 			}
 		}
 	}
