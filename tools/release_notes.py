@@ -8,8 +8,6 @@ The layout is fixed (see RELEASES.md) - every release page looks exactly like v1
     ### Внесённые изменения          <- table: #, description, link to the commit
     ---
     ### Установка                    <- how to install the jars from the release
-    ---
-    Полный список коммитов: [prev...tag]   <- only when a previous version tag exists
 
 The table is hand-written in release-notes/<tag>.md when that file exists; otherwise it is
 generated from the git history between the previous version tag and <tag> (at most AUTO_LIMIT
@@ -103,15 +101,6 @@ def install_section(tag: str) -> str:
 """
 
 
-def commit_list_footer(tag: str, prev: str) -> str:
-    if not prev:
-        return ""
-    return (
-        f"---\n\nПолный список коммитов: "
-        f"[{prev}...{tag}](https://github.com/{REPO}/compare/{prev}...{tag})\n"
-    )
-
-
 def compose(tag: str) -> str:
     prev = previous_tag(tag)
     curated = curated_notes(tag)
@@ -121,7 +110,6 @@ def compose(tag: str) -> str:
         curated if curated else auto_table(tag, prev),
         "\n---\n\n",
         install_section(tag),
-        commit_list_footer(tag, prev),
     ]
     body = "".join(parts).rstrip("\n") + "\n"
     # never leave a doubled blank line, the page is rendered from this text as is
