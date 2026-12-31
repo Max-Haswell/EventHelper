@@ -48,7 +48,11 @@ jobs:
           version_json=$(curl -fsSL "$manifest" | jq -r '.versions[] | select(.id=="1.7.10") | .url')
           curl -fsSL "$version_json" -o "$base/1.7.10.json"
           curl -fsSL "$(jq -r '.downloads.client.url' "$base/1.7.10.json")" -o "$base/1.7.10.jar"
-          curl -fsSL "$(jq -r '.downloads.server.url' "$base/1.7.10.json")" -o "$base/1.7.10_server.jar"
+          curl -fsSL "$(jq -r '.downloads.server.url' "$base/1.7.10.json")" -o "$base/minecraft_server.1.7.10.jar"
+          # ForgeGradle 1.2 asks for several different file names for the same two jars
+          cp "$base/1.7.10.jar" "$base/1.7.10_client.jar"
+          cp "$base/minecraft_server.1.7.10.jar" "$base/1.7.10_server.jar"
+          cp "$base/minecraft_server.1.7.10.jar" "$base/minecraft_server-1.7.10.jar"
           ls -la "$base"
           sudo nohup python3 -m http.server 80 --directory /tmp/mc >/tmp/mc-http.log 2>&1 &
           echo "127.0.0.1 s3.amazonaws.com" | sudo tee -a /etc/hosts
