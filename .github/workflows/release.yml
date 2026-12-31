@@ -80,6 +80,8 @@ jobs:
           path: dist/*.jar
           if-no-files-found: error
 
+      # Layout of the release page is fixed by RELEASES.md - the generator below is the only
+      # place that decides how the body looks, do not hand-edit the published notes.
       - name: Compose release notes
         if: startsWith(github.ref, 'refs/tags/')
         run: |

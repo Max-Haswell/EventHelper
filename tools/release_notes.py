@@ -3,13 +3,17 @@
 
 Usage:  python3 tools/release_notes.py <tag>  > notes.md
 
-The release page always has the same two sections:
+The layout is fixed (see RELEASES.md) - every release page looks exactly like v1:
 
-    1. "Внесённые изменения" - a table of changes: #, description, link to the commit.
-       By default the table is generated from the git history between the previous
-       version tag and <tag>. If release-notes/<tag>.md exists, its content is used
-       instead (that is where a hand-written, grouped table lives).
-    2. "Установка" - how to install the jars from the release.
+    ### Внесённые изменения          <- table: #, description, link to the commit
+    ---
+    ### Установка                    <- how to install the jars from the release
+    ---
+    Полный список коммитов: [prev...tag]   <- only when a previous version tag exists
+
+The table is hand-written in release-notes/<tag>.md when that file exists; otherwise it is
+generated from the git history between the previous version tag and <tag> (at most AUTO_LIMIT
+rows). Section headings are third level on purpose: the release title already is the top one.
 
 Environment: GITHUB_REPOSITORY (owner/repo) - defaults to Max-Haswell/EventHelper.
 """
@@ -28,7 +32,9 @@ FORK_TAG = re.compile(r"^v\d+$")  # fork releases are v1, v2, v3 …
 
 
 def git(*args: str) -> str:
-    return subprocess.check_output(["git", *args], text=True).strip()
+    return subprocess.check_output(
+        ["git", *args], text=True, stderr=subprocess.DEVNULL
+    ).strip()
 
 
 def previous_tag(tag: str) -> str:
@@ -87,7 +93,7 @@ def curated_notes(tag: str) -> str:
 
 def install_section(tag: str) -> str:
     jar = f"{MOD_NAME}-{tag}.jar"
-    return f"""## Установка
+    return f"""### Установка
 
 1. Скачайте `{jar}` (раздел Assets ниже).
 2. Поместите его в папку `mods/` сервера Minecraft {MC_VERSION} (Forge {FORGE_VERSION} или новее, Java 8,
@@ -97,25 +103,38 @@ def install_section(tag: str) -> str:
 """
 
 
+def commit_list_footer(tag: str, prev: str) -> str:
+    if not prev:
+        return ""
+    return (
+        f"---\n\nПолный список коммитов: "
+        f"[{prev}...{tag}](https://github.com/{REPO}/compare/{prev}...{tag})\n"
+    )
+
+
+def compose(tag: str) -> str:
+    prev = previous_tag(tag)
+    curated = curated_notes(tag)
+    parts = [
+        "### Внесённые изменения\n",
+        "\n",
+        curated if curated else auto_table(tag, prev),
+        "\n---\n\n",
+        install_section(tag),
+        commit_list_footer(tag, prev),
+    ]
+    body = "".join(parts).rstrip("\n") + "\n"
+    # never leave a doubled blank line, the page is rendered from this text as is
+    while "\n\n\n" in body:
+        body = body.replace("\n\n\n", "\n\n")
+    return body
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    tag = sys.argv[1]
-    prev = previous_tag(tag)
-
-    body = ["## Внесённые изменения"]
-    body.append("")
-    curated = curated_notes(tag)
-    body.append(curated if curated else auto_table(tag, prev))
-    body.append("")
-    body.append(install_section(tag))
-    if prev:
-        body.append(
-            f"---\n\nПолный список коммитов: "
-            f"[{prev}...{tag}](https://github.com/{REPO}/compare/{prev}...{tag})"
-        )
-    print("\n".join(body))
+    sys.stdout.write(compose(sys.argv[1]))
     return 0
 
 
