@@ -141,8 +141,14 @@ public final class ExplosionByPlayer extends Explosion
 		// Конвертация игрока в Bukkit-сущность идёт через рефлексию: в цикле по тысячам
 		// блоков её нельзя делать на каждый блок, поэтому резолвим один раз.
 		Player bPlayer = null;
+		// Событие разрушения строится по миру взрыва. Игрок (особенно фейковый из
+		// FakePlayerContainer) может быть в другом измерении, и раньше BlockBreakEvent
+		// создавался по его миру: WG/GPP проверяли регионы чужого мира, то есть ломать
+		// блоки внутри привата в мире взрыва было можно.
+		org.bukkit.World bWorld = null;
 		try
 		{
+			bWorld = ConvertUtils.toBukkitWorld(this.world);
 			bPlayer = ConvertUtils.toBukkitEntity(this.player);
 		}
 		catch (Throwable throwable)
@@ -191,8 +197,8 @@ public final class ExplosionByPlayer extends Explosion
 							{
 								// BlockBreakEvent для воздуха - это лишние тысячи событий на взрыв
 								// (и некорректные события для плагинов), поэтому спрашиваем только блоки.
-								// bPlayer == null - конвертация не удалась: блок не добавляем (fail-closed).
-								if (isAir || (bPlayer != null && !EventUtils.cantBreak(bPlayer, x, y, z)))
+								// Мир не найден или игрок не сконвертирован - блок не добавляем (fail-closed).
+								if (isAir || (bPlayer != null && bWorld != null && !EventUtils.cantBreak(bPlayer, bWorld, x, y, z)))
 									set.add(new ChunkPosition(x, y, z));
 							}
 

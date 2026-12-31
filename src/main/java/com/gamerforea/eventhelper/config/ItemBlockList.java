@@ -25,10 +25,13 @@ public final class ItemBlockList
 	private static final int ALL_META = -1;
 
 	private final Set<String> rawSet = new HashSet<>();
-	private final Map<Item, TIntSet> items = new HashMap<>();
-	private final Map<Block, TIntSet> blocks = new HashMap<>();
-	private boolean loaded = true;
-	private boolean warnedNotReady;
+	// Разобранные списки публикуются целой ссылкой (см. load()): мод может спрашивать
+	// список из другого потока (взрыв, асинхронная задача), и промежуточное состояние
+	// "карты уже очищены, но ещё не заполнены" читалось как "запрещённых блоков нет".
+	private volatile Map<Item, TIntSet> items = Collections.emptyMap();
+	private volatile Map<Block, TIntSet> blocks = Collections.emptyMap();
+	private volatile boolean loaded = true;
+	private volatile boolean warnedNotReady;
 
 	public ItemBlockList()
 	{
@@ -44,8 +47,8 @@ public final class ItemBlockList
 	public void clear()
 	{
 		this.loaded = true;
-		this.items.clear();
-		this.blocks.clear();
+		this.items = Collections.emptyMap();
+		this.blocks = Collections.emptyMap();
 		this.rawSet.clear();
 	}
 
@@ -57,8 +60,8 @@ public final class ItemBlockList
 	public void addRaw(@Nonnull Collection<String> strings)
 	{
 		this.loaded = false;
-		this.items.clear();
-		this.blocks.clear();
+		this.items = Collections.emptyMap();
+		this.blocks = Collections.emptyMap();
 		this.rawSet.addAll(strings);
 	}
 
@@ -78,7 +81,10 @@ public final class ItemBlockList
 	public boolean contains(@Nonnull Item item, int meta)
 	{
 		this.load();
-		return item instanceof ItemBlock && this.contains(Block.getBlockFromItem(item), meta) || contains(this.items, item, meta);
+		// Ссылки читаются по одной: разбор может подменить карты прямо во время проверки.
+		if (item instanceof ItemBlock && contains(this.blocks, Block.getBlockFromItem(item), meta))
+			return true;
+		return contains(this.items, item, meta);
 	}
 
 	public boolean contains(@Nonnull Block block, int meta)
@@ -144,10 +150,10 @@ public final class ItemBlockList
 			}
 		}
 
-		this.items.clear();
-		this.items.putAll(items);
-		this.blocks.clear();
-		this.blocks.putAll(blocks);
+		// Публикация одной ссылкой: читатель видит либо старый список, либо готовый новый,
+		// но никогда - пустую карту посередине.
+		this.items = items;
+		this.blocks = blocks;
 		this.loaded = true;
 	}
 

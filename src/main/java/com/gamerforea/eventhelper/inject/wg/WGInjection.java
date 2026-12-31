@@ -5,11 +5,18 @@ import com.gamerforea.eventhelper.inject.PluginInjection;
 import com.gamerforea.eventhelper.util.InjectionUtils;
 import com.sk89q.worldedit.Vector;
 import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
+import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class WGInjection
 {
@@ -30,10 +37,23 @@ public final class WGInjection
 
 	public static final class Inj implements PluginInjection
 	{
+		// Мир -> менеджер регионов. Отдельно запоминаются миры, в которых WG регионы
+		// не включает: getRegionManager возвращает для них null, и на каждый проверяемый
+		// блок (взрыв проверяет их тысячи) получался бы новый поход в WG.
+		private final Map<UUID, RegionManager> managers = new ConcurrentHashMap<>();
+		private final Set<UUID> withoutRegions = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
+
 		@Override
 		public boolean isInPrivate(@Nonnull World world, int x, int y, int z)
 		{
-			for (ProtectedRegion region : WorldGuardPlugin.inst().getRegionManager(world).getApplicableRegions(new Vector(x, y, z)))
+			RegionManager manager = this.getRegionManager(world);
+			// В мире без регионов приватных зон нет. Раньше здесь был NPE на null от WG,
+			// а EventUtils.isInPrivate превращает исключение в "место приватное": моды
+			// отказывали во всех действиях в таком мире и писали ошибку на каждый блок.
+			if (manager == null)
+				return false;
+
+			for (ProtectedRegion region : manager.getApplicableRegions(new Vector(x, y, z)))
 			{
 				if (!region.getId().equals(ProtectedRegion.GLOBAL_REGION))
 					return true;
@@ -44,17 +64,69 @@ public final class WGInjection
 		@Override
 		public boolean isPrivateMember(@Nonnull World world, @Nonnull Player player, int x, int y, int z)
 		{
+			RegionManager manager = this.getRegionManager(world);
+			// Регионы не проверяются - ограничений нет; этот ответ используется только там,
+			// где isInPrivate уже вернул true, то есть для миров с регионами.
+			if (manager == null)
+				return true;
+
 			WorldGuardPlugin wg = WorldGuardPlugin.inst();
 			// Мир берётся из аргументов: раньше использовался мир игрока, и проверка уходила
 			// в чужой менеджер регионов (например, для фейкового игрока из другого мира).
-			return wg.getRegionManager(world).getApplicableRegions(new Vector(x, y, z)).isMemberOfAll(wg.wrapPlayer(player, true));
+			return manager.getApplicableRegions(new Vector(x, y, z)).isMemberOfAll(wg.wrapPlayer(player, true));
 		}
 
 		@Override
 		public boolean isPrivateOwner(@Nonnull World world, @Nonnull Player player, int x, int y, int z)
 		{
+			RegionManager manager = this.getRegionManager(world);
+			if (manager == null)
+				return true;
+
 			WorldGuardPlugin wg = WorldGuardPlugin.inst();
-			return wg.getRegionManager(world).getApplicableRegions(new Vector(x, y, z)).isOwnerOfAll(wg.wrapPlayer(player, true));
+			return manager.getApplicableRegions(new Vector(x, y, z)).isOwnerOfAll(wg.wrapPlayer(player, true));
+		}
+
+		/**
+		 * Менеджер регионов мира либо {@code null}, если WG регионы в этом мире не включает
+		 * (это документированное поведение {@code WorldGuardPlugin#getRegionManager}).
+		 *
+		 * <p>Ответ кэшируется до перезагрузки настроек: {@code /reloadallconfigs} создаёт новый
+		 * экземпляр инъекции, поэтому включённые позже регионы подхватятся.</p>
+		 */
+		@Nullable
+		private RegionManager getRegionManager(@Nonnull World world)
+		{
+			if (world == null)
+				return null;
+
+			UUID worldId = world.getUID();
+			RegionManager manager = this.managers.get(worldId);
+			if (manager != null)
+				return manager;
+			if (this.withoutRegions.contains(worldId))
+				return null;
+
+			try
+			{
+				manager = WorldGuardPlugin.inst().getRegionManager(world);
+			}
+			catch (Throwable throwable)
+			{
+				// Мир, о котором WG не знает (измерение мода), в части версий WG приводит
+				// к исключению вместо null.
+				EventHelper.LOGGER.warn("WorldGuard regions are not available for world '{}': actions there are not checked by WorldGuard ({})", world.getName(), String.valueOf(throwable));
+			}
+
+			if (manager == null)
+			{
+				if (this.withoutRegions.add(worldId))
+					EventHelper.LOGGER.info("WorldGuard regions are disabled for world '{}': there is nothing to check in it", world.getName());
+				return null;
+			}
+
+			this.managers.put(worldId, manager);
+			return manager;
 		}
 	}
 }

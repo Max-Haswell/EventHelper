@@ -59,12 +59,30 @@ public final class EventUtils
 	 */
 	public static boolean cantBreak(@Nonnull Player bPlayer, int x, int y, int z)
 	{
+		// Мир игрока - значение по умолчанию; если игрок (фейковый) находится не в том мире,
+		// где ломается блок, нужна перегрузка с явным миром.
+		if (bPlayer == null)
+			return true;
+
+		return cantBreak(bPlayer, bPlayer.getWorld(), x, y, z);
+	}
+
+	/**
+	 * То же, что {@link #cantBreak(Player, int, int, int)}, но блок берётся из указанного
+	 * Bukkit-мира.
+	 *
+	 * <p>Нужно взрывам и фейковым игрокам: событие обязано строиться по миру блока, а не по
+	 * миру игрока, иначе WG/GPP проверяют регионы чужого мира и разрушение внутри привата
+	 * в мире взрыва проходит. Неизвестный мир - блок не ломается (fail-closed).</p>
+	 */
+	public static boolean cantBreak(@Nonnull Player bPlayer, @Nullable org.bukkit.World bWorld, int x, int y, int z)
+	{
 		try
 		{
-			if (bPlayer.getWorld() == null)
+			if (bPlayer == null || bWorld == null)
 				return true;
 
-			BlockBreakEvent event = new BlockBreakEvent(bPlayer.getWorld().getBlockAt(x, y, z), bPlayer);
+			BlockBreakEvent event = new BlockBreakEvent(bWorld.getBlockAt(x, y, z), bPlayer);
 			EventHelper.callEvent(event);
 			return event.isCancelled();
 		}

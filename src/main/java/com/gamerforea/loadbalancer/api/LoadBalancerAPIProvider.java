@@ -12,27 +12,40 @@ import java.util.ServiceLoader;
 
 final class LoadBalancerAPIProvider
 {
-	private static ILoadBalancerAPI loadBalancerAPI;
+	private static final Logger LOGGER = LogManager.getLogger("LoadBalancerAPIProvider");
+	private static volatile ILoadBalancerAPI loadBalancerAPI;
 
 	// Несколько модов могут обратиться к API одновременно (например, из своих потоков):
 	// без synchronized каждая сторона могла получить свой экземпляр провайдера.
 	public static synchronized ILoadBalancerAPI getLoadBalancerAPI()
 	{
-		if (loadBalancerAPI != null)
-			return loadBalancerAPI;
+		ILoadBalancerAPI api = loadBalancerAPI;
+		if (api != null)
+			return api;
 
-		Logger logger = LogManager.getLogger("LoadBalancerAPIProvider");
-		ServiceLoader<ILoadBalancerAPI> serviceLoader = ServiceLoader.load(ILoadBalancerAPI.class);
-		List<ILoadBalancerAPI> implementations = Lists.newArrayList(serviceLoader);
-
-		if (implementations.isEmpty())
+		try
 		{
-			logger.warn("LoadBalancerAPI implementation not found. Fallback to dummy implementation");
-			return loadBalancerAPI = DummyLoadBalancerAPI.INSTANCE;
+			List<ILoadBalancerAPI> implementations = Lists.newArrayList(ServiceLoader.load(ILoadBalancerAPI.class));
+			if (!implementations.isEmpty())
+			{
+				api = Collections.max(implementations, Comparator.comparingInt(ILoadBalancerAPI::getPriority));
+				LOGGER.info("LoadBalancerAPI implementation found: {}", api.getClass().getName());
+				return loadBalancerAPI = api;
+			}
+
+			LOGGER.warn("LoadBalancerAPI implementation not found. Fallback to dummy implementation");
+		}
+		catch (Throwable throwable)
+		{
+			// ServiceLoader бросает ServiceConfigurationError - это Error, а не Exception:
+			// провайдер объявлен, но его классы не загружаются (LoadBalancer не установлен,
+			// остался старый сервис-файл, у провайдера нет зависимости). Исключение уходило
+			// наружу из ILoadBalancerAPI.getInstance() на каждом вызове (кэш оставался
+			// пустым) и роняло вызывающий мод вместо работы с dummy-реализацией.
+			// Так же ведёт себя провайдер, у которого падает getPriority().
+			LOGGER.warn("Failed loading LoadBalancerAPI implementation, fallback to dummy implementation", throwable);
 		}
 
-		ILoadBalancerAPI implementation = Collections.max(implementations, Comparator.comparingInt(ILoadBalancerAPI::getPriority));
-		logger.info("LoadBalancerAPI implementation found: " + implementation.getClass().getName());
-		return loadBalancerAPI = implementation;
+		return loadBalancerAPI = DummyLoadBalancerAPI.INSTANCE;
 	}
 }

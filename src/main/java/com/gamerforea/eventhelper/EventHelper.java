@@ -36,7 +36,9 @@ public final class EventHelper
 	public static final File cfgDir = new File(Loader.instance().getConfigDir(), "Events");
 
 	private static final String[] DEFAULT_PLUGINS = { "WorldGuard", "GriefPreventionPlus" };
-	private static final Set<String> HOOK_PLUGINS = Collections.synchronizedSet(new HashSet<String>());
+	// Публикуется целиком (новый набор вместо очистки старого), читается в горячем пути
+	// на каждое событие - поэтому volatile-ссылка, а не синхронизированная коллекция.
+	private static volatile Set<String> hookPlugins = Collections.emptySet();
 	private static final Map<String, ErrorLogState> ERROR_LOG_STATES = new ConcurrentHashMap<>();
 	private static final long ERROR_LOG_INTERVAL_MS = 5000L;
 
@@ -79,22 +81,29 @@ public final class EventHelper
 		applyCoreConfig(cfg);
 		cfg.save();
 
-		HOOK_PLUGINS.clear();
 		PluginManager plManager = Bukkit.getPluginManager();
 		if (plManager == null)
 		{
-			LOGGER.warn("Bukkit plugin manager is not available: events are not sent to plugins");
+			// Прежний набор не трогаем: стирать его нельзя, иначе события перестанут
+			// уходить плагинам защиты и действия в приватах начнут проходить.
+			LOGGER.warn("Bukkit plugin manager is not available: the previous plugin list is kept");
 			return;
 		}
 
+		// Набор собирается отдельно и подменяется одной ссылкой. Раньше он чистился и
+		// заполнялся заново, и действие, попавшее в это окно (например, во время
+		// /reloadallconfigs), не уходило ни одному плагину - то есть защита региона
+		// вообще не видела BlockBreakEvent.
+		Set<String> hooks = new HashSet<>(plugins.length);
 		for (String plName : plugins)
 		{
 			Plugin plugin = plManager.getPlugin(plName);
 			if (plugin == null)
 				LOGGER.warn("Plugin {} not found!", plName);
 			else
-				HOOK_PLUGINS.add(plugin.getName());
+				hooks.add(plugin.getName());
 		}
+		hookPlugins = hooks;
 
 		if (pluginHooking)
 			InjectionManager.init();
@@ -155,7 +164,7 @@ public final class EventHelper
 	{
 		// Имя берётся каноническое (как его вернул PluginManager), поэтому сравнение точное
 		// и не требует создания новых строк на каждый вызов события.
-		return HOOK_PLUGINS.contains(plugin.getName());
+		return hookPlugins.contains(plugin.getName());
 	}
 
 	public static void error(Throwable throwable, String message, Object... args)

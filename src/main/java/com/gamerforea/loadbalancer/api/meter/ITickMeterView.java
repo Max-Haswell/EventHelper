@@ -19,11 +19,14 @@ public interface ITickMeterView
 
 	default float averageTickTimePercentage(ITickMeterView parentTickMeter, MeterPeriod period)
 	{
-		long tickTime = this.averageTickTime(period);
-		if (tickTime == 0)
+		long tickTime = Math.max(0L, this.averageTickTime(period));
+		// Родитель без данных (dummy-метр, когда LoadBalancer не установлен) возвращает 0:
+		// раньше из этого получалось "100% тика", и мод, который по этому проценту включает
+		// пропуск тиков, отключал себя даже на пустом сервере.
+		long parentTickTime = parentTickMeter == null ? 0L : parentTickMeter.averageTickTime(period);
+		if (tickTime == 0 || parentTickTime <= 0)
 			return 0.0F;
 
-		long parentTickTime = parentTickMeter.averageTickTime(period);
-		return tickTime < parentTickTime ? (float) tickTime / (float) parentTickTime : 1.0F;
+		return Math.min(1.0F, (float) tickTime / (float) parentTickTime);
 	}
 }
