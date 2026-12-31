@@ -15,6 +15,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.message.FormattedMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
+import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.RegisteredListener;
@@ -22,9 +23,11 @@ import org.bukkit.plugin.RegisteredListener;
 import java.io.File;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static net.minecraftforge.common.config.Configuration.CATEGORY_GENERAL;
 
@@ -34,6 +37,23 @@ public final class EventHelper
 	public static final Logger LOGGER = LogManager.getLogger("EventHelper");
 	public static final String CORE_CONFIG_NAME = "EventHelper";
 	public static final File cfgDir = new File(Loader.instance().getConfigDir(), "Events");
+
+	/**
+	 * Публичный список обработчиков, по которому рассылались события в 1.7.10-1.13.1.
+	 *
+	 * <p>Сейчас события уходят по живым спискам обработчиков самого события (см.
+	 * {@link #callEvent(Event)}), а этот набор оставлен ради двоичной совместимости: моды
+	 * могли читать его и добавлять в него свои {@link RegisteredListener}. Всё, что здесь
+	 * оказалось не из нашей выборки, по-прежнему вызывается.</p>
+	 *
+	 * @deprecated регистрируйте обработчики средствами Bukkit
+	 */
+	@Deprecated
+	public static final List<RegisteredListener> listeners = new CopyOnWriteArrayList<>();
+
+	// Обработчики, которые в listeners положили мы сами (снимок для старых читателей):
+	// их вызывает обычная рассылка, поэтому в callEvent они пропускаются.
+	private static final Set<RegisteredListener> SNAPSHOT_LISTENERS = Collections.newSetFromMap(new ConcurrentHashMap<RegisteredListener, Boolean>());
 
 	private static final String[] DEFAULT_PLUGINS = { "WorldGuard", "GriefPreventionPlus" };
 	// Публикуется целиком (новый набор вместо очистки старого), читается в горячем пути
@@ -101,7 +121,10 @@ public final class EventHelper
 			if (plugin == null)
 				LOGGER.warn("Plugin {} not found!", plName);
 			else
+			{
 				hooks.add(plugin.getName());
+				fillLegacyListeners(plugin);
+			}
 		}
 		hookPlugins = hooks;
 
@@ -156,6 +179,56 @@ public final class EventHelper
 			catch (Throwable throwable)
 			{
 				error(throwable, "Failed event call: [Event: {}, Plugin: {}]", event.getEventName(), plugin.getName());
+			}
+		}
+
+		callLegacyListeners(event);
+	}
+
+	/**
+	 * Пополняет {@link #listeners} так, как это делала версия 1.7.10-1.13.1: снимок
+	 * зарегистрированных обработчиков плагинов из конфига. Список не очищается, чтобы не
+	 * потерять обработчики, которые мод добавил туда сам.
+	 */
+	private static void fillLegacyListeners(Plugin plugin)
+	{
+		try
+		{
+			for (RegisteredListener listener : HandlerList.getRegisteredListeners(plugin))
+			{
+				if (SNAPSHOT_LISTENERS.add(listener))
+					listeners.add(listener);
+			}
+		}
+		catch (Throwable throwable)
+		{
+			error(throwable, "Failed collecting listeners: [Plugin: {}]", plugin.getName());
+		}
+	}
+
+	/**
+	 * Вызывает обработчики, которые мод положил в {@link #listeners} сам: их нет в списках
+	 * события, поэтому обычная рассылка их не видит.
+	 */
+	private static void callLegacyListeners(Event event)
+	{
+		// Быстрый выход для горячего пути: в списке нет ничего, кроме нашего же снимка.
+		if (listeners.size() <= SNAPSHOT_LISTENERS.size())
+			return;
+
+		for (RegisteredListener listener : listeners)
+		{
+			if (SNAPSHOT_LISTENERS.contains(listener))
+				continue;
+
+			try
+			{
+				listener.callEvent(event);
+			}
+			catch (Throwable throwable)
+			{
+				Plugin plugin = listener.getPlugin();
+				error(throwable, "Failed legacy event call: [Event: {}, Plugin: {}]", event.getEventName(), plugin == null ? "null" : plugin.getName());
 			}
 		}
 	}

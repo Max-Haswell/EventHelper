@@ -138,6 +138,31 @@ public final class InjectionManager
 	}
 
 	/**
+	 * @deprecated оставлено для двоичной совместимости с 1.7.10-1.13.1: тогда мир не
+	 * передавался и брался из игрока. Используйте {@link #isPrivateMember(World, Player, int, int, int)}.
+	 */
+	@Deprecated
+	public static boolean isPrivateMember(@Nonnull Player player, int x, int y, int z)
+	{
+		if (player == null)
+			return false;
+
+		return isPrivateMember(player.getWorld(), player, x, y, z);
+	}
+
+	/**
+	 * @deprecated см. {@link #isPrivateMember(Player, int, int, int)}
+	 */
+	@Deprecated
+	public static boolean isPrivateOwner(@Nonnull Player player, int x, int y, int z)
+	{
+		if (player == null)
+			return false;
+
+		return isPrivateOwner(player.getWorld(), player, x, y, z);
+	}
+
+	/**
 	 * Спрашивает только те плагины, которые считают это место приватным.
 	 *
 	 * <p>Раньше "приватность" комбинировалась через OR, а права - через AND, из-за чего при
@@ -156,10 +181,29 @@ public final class InjectionManager
 			if (!inj.isInPrivate(world, x, y, z))
 				continue;
 
-			boolean allowed = member ? inj.isPrivateMember(world, player, x, y, z) : inj.isPrivateOwner(world, player, x, y, z);
-			if (!allowed)
+			if (!isAllowed(inj, world, player, x, y, z, member))
 				return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Спрашивает инъекцию, может ли игрок действовать в этом привате.
+	 *
+	 * <p>Инъекция может быть собрана под 1.7.10-1.13.1, где мир не передавался: тогда вызов
+	 * нового метода даёт {@link AbstractMethodError}, и мы переходим на старый вариант (мир
+	 * берётся из игрока), чтобы мод не падал целиком.</p>
+	 */
+	private static boolean isAllowed(PluginInjection inj, World world, Player player, int x, int y, int z, boolean member)
+	{
+		try
+		{
+			return member ? inj.isPrivateMember(world, player, x, y, z) : inj.isPrivateOwner(world, player, x, y, z);
+		}
+		catch (AbstractMethodError error)
+		{
+			EventHelper.LOGGER.warn("Injection {} implements the old PluginInjection API without the world argument, using the player's world", inj.getClass().getName());
+			return member ? inj.isPrivateMember(player, x, y, z) : inj.isPrivateOwner(player, x, y, z);
+		}
 	}
 }

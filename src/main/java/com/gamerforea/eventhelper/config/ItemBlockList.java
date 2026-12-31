@@ -17,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 public final class ItemBlockList
 {
@@ -24,7 +25,10 @@ public final class ItemBlockList
 	private static final char SEPARATOR = '@';
 	private static final int ALL_META = -1;
 
-	private final Set<String> rawSet = new HashSet<>();
+	// CopyOnWriteArraySet: load() читает набор в том потоке, который спрашивает список,
+	// а /reloadallconfigs переписывает его с главного - обычный HashSet дал бы
+	// ConcurrentModificationException прямо в contains().
+	private final Set<String> rawSet = new CopyOnWriteArraySet<>();
 	// Разобранные списки публикуются целой ссылкой (см. load()): мод может спрашивать
 	// список из другого потока (взрыв, асинхронная задача), и промежуточное состояние
 	// "карты уже очищены, но ещё не заполнены" читалось как "запрещённых блоков нет".

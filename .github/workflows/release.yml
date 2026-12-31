@@ -9,6 +9,13 @@ on:
 permissions:
   contents: write
 
+# Два прогона на одном и том же теге (повторный push тега, ручной запуск) не должны
+# публиковать релиз одновременно: иначе один заливает ассеты, а второй в тот же момент
+# правит описание с устаревшим notes.md (gh release edit затирает предыдущий результат).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest

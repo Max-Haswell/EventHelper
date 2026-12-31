@@ -6,14 +6,17 @@ import com.google.common.base.Preconditions;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.Collectors;
 
 public final class ClassSet<T> implements Iterable<Class<? extends T>>
 {
-	private final Set<Class<? extends T>> classes = new HashSet<>();
+	// CopyOnWriteArraySet: набор переписывается при /reloadallconfigs, а contains/iterator
+	// вызываются из обработчиков мода - обычный HashSet дал бы ConcurrentModificationException
+	// в итераторе и "рваный" ответ в contains.
+	private final Set<Class<? extends T>> classes = new CopyOnWriteArraySet<>();
 	private final Class<T> baseClass;
 
 	public ClassSet(@Nonnull Class<T> baseClass)
