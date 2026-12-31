@@ -19,19 +19,24 @@ public final class ConfigUtils
 {
 	private static final String PACKAGE_DEFAULT = "default";
 	private static final Set<Class<?>> LOADED_CONFIG_CLASSES = new HashSet<>();
+	private static final Map<String, Configuration> CONFIGS = new HashMap<>();
 
 	public static Set<String> reloadAllConfigs()
 	{
 		Set<String> configNames = new TreeSet<>();
-		for (Class<?> configClass : LOADED_CONFIG_CLASSES)
+		for (Class<?> configClass : new ArrayList<>(LOADED_CONFIG_CLASSES))
 		{
 			try
 			{
+				String configName = getConfigName(configClass);
 				readConfig(configClass, true);
-				configNames.add(getConfigName(configClass));
+				configNames.add(configName);
 			}
-			catch (Throwable ignored)
+			catch (Throwable throwable)
 			{
+				// Раньше ошибка молча глоталась, и админ видел "config has been reloaded"
+				// даже если конфиг не прочитался.
+				EventHelper.LOGGER.error("Failed reloading config of class {}", configClass.getName(), throwable);
 			}
 		}
 		return configNames;
@@ -57,8 +62,24 @@ public final class ConfigUtils
 	@Nonnull
 	public static Configuration getConfig(@Nonnull String cfgName)
 	{
-		Configuration cfg = new Configuration(new File(EventHelper.cfgDir, cfgName + ".cfg"));
-		cfg.load();
+		return getConfig(cfgName, false);
+	}
+
+	/**
+	 * Возвращает кэшированный конфиг. При {@code reload = true} файл перечитывается с диска,
+	 * а прежний экземпляр {@link Configuration} заменяется новым: несколько экземпляров на один
+	 * и тот же файл затирали бы изменения друг друга при {@code save()}.
+	 */
+	@Nonnull
+	public static synchronized Configuration getConfig(@Nonnull String cfgName, boolean reload)
+	{
+		Configuration cfg = CONFIGS.get(cfgName);
+		if (cfg == null || reload)
+		{
+			cfg = new Configuration(new File(EventHelper.cfgDir, cfgName + ".cfg"));
+			cfg.load();
+			CONFIGS.put(cfgName, cfg);
+		}
 		return cfg;
 	}
 
@@ -293,7 +314,7 @@ public final class ConfigUtils
 	private static String getConfigName(@Nonnull Class<?> configClass)
 	{
 		Config annotation = configClass.getAnnotation(Config.class);
-		Objects.requireNonNull(annotation, "Annotaion " + Config.class.getName() + " not found for class " + configClass.getName());
+		Objects.requireNonNull(annotation, "Annotation " + Config.class.getName() + " not found for class " + configClass.getName());
 		String cfgName = annotation.name();
 		if (Strings.isNullOrEmpty(cfgName))
 			cfgName = getPackageName(configClass.getName());

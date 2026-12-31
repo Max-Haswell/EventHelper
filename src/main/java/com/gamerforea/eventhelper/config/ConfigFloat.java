@@ -17,7 +17,7 @@ public @interface ConfigFloat
 
 	String comment() default "";
 
-	float min() default Float.MIN_VALUE;
+	float min() default -Float.MAX_VALUE;
 
 	float max() default Float.MAX_VALUE;
 

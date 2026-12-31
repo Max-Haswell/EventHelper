@@ -14,17 +14,36 @@ public class CooldownManager<T>
 {
 	private final TObjectLongMap<T> cooldowns = new TObjectLongHashMap<>();
 	private final long cooldown;
+	private boolean registered;
 
 	public CooldownManager(long cooldown, @Nonnull TimeUnit timeUnit)
 	{
-		this(cooldown <= 0 ? 0 : timeUnit.toSeconds(cooldown) * 20);
+		// toSeconds() - целочисленное деление, из-за которого кулдаун меньше секунды превращался в 0
+		// (то есть полностью отключался). Считаем в миллисекундах и не даём округлиться до нуля.
+		this(cooldown <= 0 ? 0 : Math.max(1, timeUnit.toMillis(cooldown) / 50));
 	}
 
 	public CooldownManager(long cooldownInTicks)
 	{
 		this.cooldown = Math.max(0, cooldownInTicks);
 		if (this.cooldown > 0)
+		{
 			FMLCommonHandler.instance().bus().register(this);
+			this.registered = true;
+		}
+	}
+
+	/**
+	 * Отписывает менеджер от шины событий. Обязательно вызывать, если менеджер создаётся
+	 * на игрока/сущность/тайл: шина FML держит сильную ссылку и без этого объекта не соберёт GC.
+	 */
+	public final void unregister()
+	{
+		if (this.registered)
+		{
+			this.registered = false;
+			FMLCommonHandler.instance().bus().unregister(this);
+		}
 	}
 
 	public boolean canAdd(@Nonnull T key)

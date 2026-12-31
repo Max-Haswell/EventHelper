@@ -1,6 +1,8 @@
 package com.gamerforea.eventhelper.config;
 
 import com.gamerforea.eventhelper.EventHelper;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.LoaderState;
 import cpw.mods.fml.common.registry.FMLControlledNamespacedRegistry;
 import cpw.mods.fml.common.registry.GameData;
 import gnu.trove.set.TIntSet;
@@ -26,6 +28,7 @@ public final class ItemBlockList
 	private final Map<Item, TIntSet> items = new HashMap<>();
 	private final Map<Block, TIntSet> blocks = new HashMap<>();
 	private boolean loaded = true;
+	private boolean warnedNotReady;
 
 	public ItemBlockList()
 	{
@@ -73,7 +76,7 @@ public final class ItemBlockList
 	public boolean contains(@Nonnull Item item, int meta)
 	{
 		this.load();
-		return item instanceof ItemBlock && this.contains(((ItemBlock) item).field_150939_a, meta) || contains(this.items, item, meta);
+		return item instanceof ItemBlock && this.contains(Block.getBlockFromItem(item), meta) || contains(this.items, item, meta);
 	}
 
 	public boolean contains(@Nonnull Block block, int meta)
@@ -86,6 +89,18 @@ public final class ItemBlockList
 	{
 		if (!this.loaded)
 		{
+			// Реестры игры заполняются не сразу: если разобрать список раньше (например,
+			// при чтении конфига в preInit), он навсегда останется пустым.
+			if (!Loader.instance().hasReachedState(LoaderState.AVAILABLE))
+			{
+				if (!this.warnedNotReady)
+				{
+					this.warnedNotReady = true;
+					EventHelper.LOGGER.warn("Item/block list requested before game registries are ready, loading deferred");
+				}
+				return;
+			}
+
 			this.loaded = true;
 
 			FMLControlledNamespacedRegistry<Item> itemRegistry = GameData.getItemRegistry();
@@ -138,6 +153,8 @@ public final class ItemBlockList
 		}
 		catch (Throwable throwable)
 		{
+			// Опечатка в мете раньше молча расширяла правило до всего предмета/блока.
+			EventHelper.LOGGER.warn("Invalid metadata '{}' in item/block list, ALL metadata is assumed", s);
 			return ALL_META;
 		}
 	}

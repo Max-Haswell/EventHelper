@@ -6,16 +6,19 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.common.util.Constants;
 import org.apache.commons.lang3.StringUtils;
 
-import java.util.Random;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class ItemInventoryValidator
 {
 	public static final String NBT_KEY_ID = "UID";
-	private static final Random RANDOM = new Random();
+	private static final int NBT_KEY_ID_LEGACY_TYPE = Constants.NBT.TAG_INT;
 
 	private final ItemStack stack;
 	private final String nbtIdKey;
@@ -76,8 +79,8 @@ public final class ItemInventoryValidator
 				nbt = new NBTTagCompound();
 				stack.setTagCompound(nbt);
 			}
-			if (!nbt.hasKey(nbtKeyId))
-				nbt.setInteger(nbtKeyId, RANDOM.nextInt());
+			if (this.getId(nbt) == null)
+				nbt.setString(nbtKeyId, UUID.randomUUID().toString());
 		}
 	}
 
@@ -167,8 +170,23 @@ public final class ItemInventoryValidator
 		if (!base.hasTagCompound() || !comparison.hasTagCompound())
 			return false;
 
-		String baseUID = base.getTagCompound().getString(this.nbtIdKey);
-		String comparisonUID = comparison.getTagCompound().getString(this.nbtIdKey);
+		String baseUID = this.getId(base.getTagCompound());
+		String comparisonUID = this.getId(comparison.getTagCompound());
 		return baseUID != null && baseUID.equals(comparisonUID);
+	}
+
+	/**
+	 * Читает UID независимо от типа тега: строка - текущий формат, int - формат до 1.13.1
+	 * (раньше значение писалось через setInteger(), а читалось через getString(), из-за чего
+	 * сравнение всегда давало true).
+	 */
+	@Nullable
+	private String getId(@Nonnull NBTTagCompound nbt)
+	{
+		if (nbt.hasKey(this.nbtIdKey, Constants.NBT.TAG_STRING))
+			return nbt.getString(this.nbtIdKey);
+		if (nbt.hasKey(this.nbtIdKey, NBT_KEY_ID_LEGACY_TYPE))
+			return Integer.toString(nbt.getInteger(this.nbtIdKey));
+		return null;
 	}
 }

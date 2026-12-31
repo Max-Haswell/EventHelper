@@ -3,10 +3,10 @@ package com.gamerforea.eventhelper;
 import com.gamerforea.eventhelper.command.CommandReloadAllConfigs;
 import com.gamerforea.eventhelper.config.ConfigUtils;
 import com.gamerforea.eventhelper.inject.InjectionManager;
-import com.google.common.collect.Lists;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
+import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -17,13 +17,16 @@ import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.message.FormattedMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
-import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.RegisteredListener;
 
 import java.io.File;
-import java.util.List;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static net.minecraftforge.common.config.Configuration.CATEGORY_GENERAL;
 
@@ -32,11 +35,24 @@ import static net.minecraftforge.common.config.Configuration.CATEGORY_GENERAL;
 public final class EventHelper
 {
 	public static final Logger LOGGER = LogManager.getLogger("EventHelper");
+	public static final String CORE_CONFIG_NAME = "EventHelper";
 	public static final File cfgDir = new File(Loader.instance().getConfigDir(), "Events");
-	public static final List<RegisteredListener> listeners = Lists.newArrayList();
+
+	private static final String[] DEFAULT_PLUGINS = { "WorldGuard", "GriefPreventionPlus" };
+	private static final Set<String> HOOK_PLUGINS = Collections.synchronizedSet(new HashSet<String>());
+	private static final Map<String, ErrorLogState> ERROR_LOG_STATES = new ConcurrentHashMap<>();
+	private static final long ERROR_LOG_INTERVAL_MS = 5000L;
+
 	public static String craftPackage = "org.bukkit.craftbukkit.v1_7_R4";
 	public static boolean explosions = true;
 	public static boolean debug = true;
+
+	@EventHandler
+	public void preInit(FMLPreInitializationEvent event)
+	{
+		// craftPackage нужен как можно раньше: ConvertUtils инициализируется при первом обращении.
+		reloadCoreConfig();
+	}
 
 	@EventHandler
 	public void onServerStart(FMLServerStartingEvent event)
@@ -47,15 +63,14 @@ public final class EventHelper
 	@EventHandler
 	public final void serverStarted(FMLServerStartedEvent event)
 	{
-		Configuration cfg = ConfigUtils.getConfig("EventHelper");
+		Configuration cfg = ConfigUtils.getConfig(CORE_CONFIG_NAME, true);
 		String c = CATEGORY_GENERAL;
-		String[] plugins = cfg.getStringList("plugins", c, new String[] { "WorldGuard", "GriefPreventionPlus" }, "Plugins for sending events");
+		String[] plugins = cfg.getStringList("plugins", c, DEFAULT_PLUGINS, "Plugins for sending events");
 		boolean pluginHooking = cfg.getBoolean("pluginHooking", c, true, "Hooking plugins (allow checking regions)");
-		craftPackage = cfg.getString("craftPackage", c, craftPackage, "CraftBukkit package (for reflection)");
-		explosions = cfg.getBoolean("explosions", c, explosions, "Explosions enabled");
-		debug = cfg.getBoolean("debug", c, debug, "Debugging enabled");
+		applyCoreConfig(cfg);
 		cfg.save();
 
+		HOOK_PLUGINS.clear();
 		PluginManager plManager = Bukkit.getPluginManager();
 		for (String plName : plugins)
 		{
@@ -63,33 +78,117 @@ public final class EventHelper
 			if (plugin == null)
 				LOGGER.warn("Plugin {} not found!", plName);
 			else
-				listeners.addAll(HandlerList.getRegisteredListeners(plugin));
+				HOOK_PLUGINS.add(plugin.getName());
 		}
+
 		if (pluginHooking)
 			InjectionManager.init();
 	}
 
+	/**
+	 * Перечитывает настройки самого EventHelper (craftPackage/explosions/debug).
+	 * Настройки плагинов (plugins/pluginHooking) применяются только при старте сервера.
+	 */
+	public static void reloadCoreConfig()
+	{
+		Configuration cfg = ConfigUtils.getConfig(CORE_CONFIG_NAME, true);
+		applyCoreConfig(cfg);
+		cfg.save();
+	}
+
+	private static void applyCoreConfig(Configuration cfg)
+	{
+		String c = CATEGORY_GENERAL;
+		craftPackage = cfg.getString("craftPackage", c, craftPackage, "CraftBukkit package (for reflection)");
+		explosions = cfg.getBoolean("explosions", c, explosions, "Explosions enabled");
+		debug = cfg.getBoolean("debug", c, debug, "Debugging enabled");
+	}
+
+	/**
+	 * Отправляет событие только плагинам, перечисленным в конфиге, в порядке приоритетов.
+	 *
+	 * <p>В отличие от прежней реализации, список листенеров берётся из самого события
+	 * ({@link Event#getHandlers()}), поэтому учитываются плагины, зарегистрировавшие
+	 * обработчики после старта сервера, а также проверяется, что плагин включён.</p>
+	 */
 	public static void callEvent(Event event)
 	{
-		for (RegisteredListener listener : listeners)
+		if (event == null)
+			return;
+
+		RegisteredListener[] handlers = event.getHandlers().getRegisteredListeners();
+		for (RegisteredListener listener : handlers)
 		{
+			Plugin plugin = listener.getPlugin();
+			if (plugin == null || !plugin.isEnabled() || !isHookPlugin(plugin))
+				continue;
+
 			try
 			{
 				listener.callEvent(event);
 			}
 			catch (Throwable throwable)
 			{
-				if (debug)
-					LOGGER.error("Failed event call", throwable);
+				error(throwable, "Failed event call: [Event: {}, Plugin: {}]", event.getEventName(), plugin.getName());
 			}
 		}
 	}
 
+	private static boolean isHookPlugin(Plugin plugin)
+	{
+		// Имя берётся каноническое (как его вернул PluginManager), поэтому сравнение точное
+		// и не требует создания новых строк на каждый вызов события.
+		return HOOK_PLUGINS.contains(plugin.getName());
+	}
+
 	public static void error(Throwable throwable, String message, Object... args)
 	{
+		if (!shouldLogError(message))
+			return;
+
 		if (debug)
 			LOGGER.error(new FormattedMessage(message, args), throwable);
 		else
 			LOGGER.error(message, args);
+	}
+
+	/**
+	 * Ограничивает частоту одинаковых ошибок: раньше неудачный вызов события в горячем пути
+	 * (например, для каждого блока взрыва) заливал лог стектрейсами.
+	 */
+	private static boolean shouldLogError(String message)
+	{
+		long now = System.currentTimeMillis();
+		ErrorLogState state = ERROR_LOG_STATES.get(message);
+		if (state == null)
+		{
+			ErrorLogState created = new ErrorLogState();
+			ErrorLogState prev = ERROR_LOG_STATES.putIfAbsent(message, created);
+			state = prev == null ? created : prev;
+		}
+
+		synchronized (state)
+		{
+			if (now - state.lastLogTime < ERROR_LOG_INTERVAL_MS)
+			{
+				state.suppressed++;
+				return false;
+			}
+
+			if (state.suppressed > 0)
+			{
+				LOGGER.warn("Suppressed {} similar error(s): {}", state.suppressed, message);
+				state.suppressed = 0;
+			}
+
+			state.lastLogTime = now;
+			return true;
+		}
+	}
+
+	private static final class ErrorLogState
+	{
+		private long lastLogTime;
+		private long suppressed;
 	}
 }

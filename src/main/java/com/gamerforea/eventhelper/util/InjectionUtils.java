@@ -1,5 +1,6 @@
 package com.gamerforea.eventhelper.util;
 
+import com.gamerforea.eventhelper.EventHelper;
 import com.google.common.io.ByteStreams;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
@@ -18,14 +19,20 @@ public final class InjectionUtils
 		if (plugin == null)
 			return null;
 
-		try (InputStream in = clazz.getClassLoader().getResourceAsStream(clazz.getName().replace('.', '/') + "$Inj.class"))
+		String resourceName = clazz.getName().replace('.', '/') + "$Inj.class";
+		try (InputStream in = clazz.getClassLoader().getResourceAsStream(resourceName))
 		{
+			if (in == null)
+			{
+				EventHelper.LOGGER.error("Resource {} not found in {} classloader", resourceName, pluginName);
+				return null;
+			}
 			byte[] bytes = ByteStreams.toByteArray(in);
 			return (Class<?>) defineClass.invoke(plugin.getClass().getClassLoader(), null, bytes, 0, bytes.length);
 		}
 		catch (Throwable throwable)
 		{
-			throwable.printStackTrace();
+			EventHelper.LOGGER.error("Failed injecting {} into {} classloader", clazz.getName(), pluginName, throwable);
 			return null;
 		}
 	}
@@ -39,7 +46,7 @@ public final class InjectionUtils
 		}
 		catch (Throwable throwable)
 		{
-			throw new RuntimeException("Failed hooking ClassLoader.defineClass(String, byte[], int, int) method!", throwable);
+			throw new ExceptionInInitializerError("Failed hooking ClassLoader.defineClass(String, byte[], int, int) method! " + throwable);
 		}
 	}
 }

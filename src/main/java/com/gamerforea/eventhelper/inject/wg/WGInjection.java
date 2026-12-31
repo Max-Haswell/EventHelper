@@ -1,5 +1,6 @@
 package com.gamerforea.eventhelper.inject.wg;
 
+import com.gamerforea.eventhelper.EventHelper;
 import com.gamerforea.eventhelper.inject.PluginInjection;
 import com.gamerforea.eventhelper.util.InjectionUtils;
 import com.sk89q.worldedit.Vector;
@@ -7,6 +8,8 @@ import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+
+import javax.annotation.Nonnull;
 
 public final class WGInjection
 {
@@ -20,7 +23,7 @@ public final class WGInjection
 			}
 			catch (Throwable throwable)
 			{
-				throwable.printStackTrace();
+				EventHelper.LOGGER.error("Failed creating WorldGuard injection", throwable);
 			}
 		return null;
 	}
@@ -28,7 +31,7 @@ public final class WGInjection
 	public static final class Inj implements PluginInjection
 	{
 		@Override
-		public boolean isInPrivate(World world, int x, int y, int z)
+		public boolean isInPrivate(@Nonnull World world, int x, int y, int z)
 		{
 			for (ProtectedRegion region : WorldGuardPlugin.inst().getRegionManager(world).getApplicableRegions(new Vector(x, y, z)))
 			{
@@ -39,17 +42,19 @@ public final class WGInjection
 		}
 
 		@Override
-		public boolean isPrivateMember(Player player, int x, int y, int z)
+		public boolean isPrivateMember(@Nonnull World world, @Nonnull Player player, int x, int y, int z)
 		{
 			WorldGuardPlugin wg = WorldGuardPlugin.inst();
-			return wg.getRegionManager(player.getWorld()).getApplicableRegions(new Vector(x, y, z)).isMemberOfAll(wg.wrapPlayer(player, true));
+			// Мир берётся из аргументов: раньше использовался мир игрока, и проверка уходила
+			// в чужой менеджер регионов (например, для фейкового игрока из другого мира).
+			return wg.getRegionManager(world).getApplicableRegions(new Vector(x, y, z)).isMemberOfAll(wg.wrapPlayer(player, true));
 		}
 
 		@Override
-		public boolean isPrivateOwner(Player player, int x, int y, int z)
+		public boolean isPrivateOwner(@Nonnull World world, @Nonnull Player player, int x, int y, int z)
 		{
 			WorldGuardPlugin wg = WorldGuardPlugin.inst();
-			return wg.getRegionManager(player.getWorld()).getApplicableRegions(new Vector(x, y, z)).isOwnerOfAll(wg.wrapPlayer(player, true));
+			return wg.getRegionManager(world).getApplicableRegions(new Vector(x, y, z)).isOwnerOfAll(wg.wrapPlayer(player, true));
 		}
 	}
 }

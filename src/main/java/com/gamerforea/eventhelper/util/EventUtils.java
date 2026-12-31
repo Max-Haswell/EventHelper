@@ -59,15 +59,20 @@ public final class EventUtils
 
 	public static boolean cantDamage(@Nonnull Entity attacker, @Nonnull Entity victim)
 	{
+		return cantDamage(attacker, victim, DamageCause.ENTITY_ATTACK, 0D);
+	}
+
+	public static boolean cantDamage(@Nonnull Entity attacker, @Nonnull Entity victim, @Nonnull DamageCause cause, double damage)
+	{
 		try
 		{
-			EntityDamageByEntityEvent event = new EntityDamageByEntityEvent(toBukkitEntity(attacker), toBukkitEntity(victim), DamageCause.ENTITY_ATTACK, 0D);
+			EntityDamageByEntityEvent event = new EntityDamageByEntityEvent(toBukkitEntity(attacker), toBukkitEntity(victim), cause, damage);
 			EventHelper.callEvent(event);
 			return event.isCancelled();
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed call EntityDamageByEntityEvent: [Attacker: {}, Victim: {}]", String.valueOf(attacker), String.valueOf(victim));
+			EventHelper.error(throwable, "Failed call EntityDamageByEntityEvent: [Attacker: {}, Victim: {}, Cause: {}]", String.valueOf(attacker), String.valueOf(victim), String.valueOf(cause));
 			return true;
 		}
 	}
@@ -94,6 +99,9 @@ public final class EventUtils
 		try
 		{
 			org.bukkit.World bWorld = toBukkitWorld(world);
+			if (bWorld == null)
+				return true;
+
 			BlockFromToEvent event = new BlockFromToEvent(bWorld.getBlockAt(fromX, fromY, fromZ), bWorld.getBlockAt(toX, toY, toZ));
 			EventHelper.callEvent(event);
 			return event.isCancelled();
@@ -111,6 +119,9 @@ public final class EventUtils
 		try
 		{
 			org.bukkit.World bWorld = toBukkitWorld(world);
+			if (bWorld == null)
+				return true;
+
 			BlockFromToEvent event = new BlockFromToEvent(bWorld.getBlockAt(fromX, fromY, fromZ), toBukkitFace(direction));
 			EventHelper.callEvent(event);
 			return event.isCancelled();
@@ -146,15 +157,21 @@ public final class EventUtils
 		return cantTeleport0(entity, fromWorld, fromX, fromY, fromZ, toWorld, toX, toY, toZ, ConvertUtils::toBukkitEntity, EntityTeleportEvent::new, EntityTeleportEvent.class);
 	}
 
-	private static <E extends Entity, BE extends org.bukkit.entity.Entity, EV extends Event & Cancellable> boolean cantTeleport0(E entity, World toWorld, double toX, double toY, double toZ, ThrowableFunction<? super E, ? extends BE, ?> entityConverter, TriFunction<? super BE, ? super Location, ? super Location, ? extends EV> eventConstuctor, Class<? extends EV> eventClass)
+	private static <E extends Entity, BE extends org.bukkit.entity.Entity, EV extends Event & Cancellable> boolean cantTeleport0(E entity, World toWorld, double toX, double toY, double toZ, ThrowableFunction<? super E, ? extends BE, ?> entityConverter, TriFunction<? super BE, ? super Location, ? super Location, ? extends EV> eventConstructor, Class<? extends EV> eventClass)
 	{
 		try
 		{
 			BE bukkitEntity = entityConverter.apply(entity);
+			org.bukkit.World bToWorld = ConvertUtils.toBukkitWorld(toWorld);
+			if (bToWorld == null)
+				return true;
+
 			Location from = bukkitEntity.getLocation();
-			Location to = new Location(ConvertUtils.toBukkitWorld(toWorld), toX, toY, toZ, from.getYaw(), from.getPitch());
-			EV event = eventConstuctor.apply(bukkitEntity, from, to);
-			Bukkit.getPluginManager().callEvent(event);
+			Location to = new Location(bToWorld, toX, toY, toZ, from.getYaw(), from.getPitch());
+			EV event = eventConstructor.apply(bukkitEntity, from, to);
+			// Как и остальные события библиотеки, событие уходит только плагинам из конфига
+			// (раньше телепорт был единственным исключением и шёл через PluginManager).
+			EventHelper.callEvent(event);
 			return event.isCancelled();
 		}
 		catch (Throwable throwable)
@@ -164,16 +181,21 @@ public final class EventUtils
 		}
 	}
 
-	private static <E extends Entity, BE extends org.bukkit.entity.Entity, EV extends Event & Cancellable> boolean cantTeleport0(E entity, World fromWorld, double fromX, double fromY, double fromZ, World toWorld, double toX, double toY, double toZ, ThrowableFunction<? super E, ? extends BE, ?> entityConverter, TriFunction<? super BE, ? super Location, ? super Location, ? extends EV> eventConstuctor, Class<? extends EV> eventClass)
+	private static <E extends Entity, BE extends org.bukkit.entity.Entity, EV extends Event & Cancellable> boolean cantTeleport0(E entity, World fromWorld, double fromX, double fromY, double fromZ, World toWorld, double toX, double toY, double toZ, ThrowableFunction<? super E, ? extends BE, ?> entityConverter, TriFunction<? super BE, ? super Location, ? super Location, ? extends EV> eventConstructor, Class<? extends EV> eventClass)
 	{
 		try
 		{
 			BE bukkitEntity = entityConverter.apply(entity);
+			org.bukkit.World bFromWorld = ConvertUtils.toBukkitWorld(fromWorld);
+			org.bukkit.World bToWorld = ConvertUtils.toBukkitWorld(toWorld);
+			if (bFromWorld == null || bToWorld == null)
+				return true;
+
 			Location entityLocation = bukkitEntity.getLocation();
-			Location from = new Location(ConvertUtils.toBukkitWorld(fromWorld), fromX, fromY, fromZ, entityLocation.getYaw(), entityLocation.getPitch());
-			Location to = new Location(ConvertUtils.toBukkitWorld(toWorld), toX, toY, toZ, from.getYaw(), from.getPitch());
-			EV event = eventConstuctor.apply(bukkitEntity, from, to);
-			Bukkit.getPluginManager().callEvent(event);
+			Location from = new Location(bFromWorld, fromX, fromY, fromZ, entityLocation.getYaw(), entityLocation.getPitch());
+			Location to = new Location(bToWorld, toX, toY, toZ, from.getYaw(), from.getPitch());
+			EV event = eventConstructor.apply(bukkitEntity, from, to);
+			EventHelper.callEvent(event);
 			return event.isCancelled();
 		}
 		catch (Throwable throwable)
@@ -187,7 +209,11 @@ public final class EventUtils
 	{
 		try
 		{
-			return InjectionManager.isInPrivate(toBukkitWorld(world), x, y, z);
+			org.bukkit.World bWorld = toBukkitWorld(world);
+			if (bWorld == null)
+				return true;
+
+			return InjectionManager.isInPrivate(bWorld, x, y, z);
 		}
 		catch (Throwable throwable)
 		{
@@ -206,14 +232,23 @@ public final class EventUtils
 
 	public static boolean isPrivateMember(@Nonnull EntityPlayer player, int x, int y, int z)
 	{
+		return isPrivateMember(player.worldObj, player, x, y, z);
+	}
+
+	public static boolean isPrivateMember(@Nonnull World world, @Nonnull EntityPlayer player, int x, int y, int z)
+	{
 		try
 		{
-			return InjectionManager.isPrivateMember(toBukkitEntity(player), x, y, z);
+			org.bukkit.World bWorld = toBukkitWorld(world);
+			if (bWorld == null)
+				return false;
+
+			return InjectionManager.isPrivateMember(bWorld, toBukkitEntity(player), x, y, z);
 		}
 		catch (Throwable throwable)
 		{
 			EventHelper.error(throwable, "Failed check private member: [Player: {}, X: {}, Y: {}, Z: {}]", String.valueOf(player), x, y, z);
-			return true;
+			return false;
 		}
 	}
 
@@ -227,14 +262,23 @@ public final class EventUtils
 
 	public static boolean isPrivateOwner(@Nonnull EntityPlayer player, int x, int y, int z)
 	{
+		return isPrivateOwner(player.worldObj, player, x, y, z);
+	}
+
+	public static boolean isPrivateOwner(@Nonnull World world, @Nonnull EntityPlayer player, int x, int y, int z)
+	{
 		try
 		{
-			return InjectionManager.isPrivateOwner(toBukkitEntity(player), x, y, z);
+			org.bukkit.World bWorld = toBukkitWorld(world);
+			if (bWorld == null)
+				return false;
+
+			return InjectionManager.isPrivateOwner(bWorld, toBukkitEntity(player), x, y, z);
 		}
 		catch (Throwable throwable)
 		{
 			EventHelper.error(throwable, "Failed check private owner: [Player: {}, X: {}, Y: {}, Z: {}]", String.valueOf(player), x, y, z);
-			return true;
+			return false;
 		}
 	}
 
@@ -275,7 +319,7 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed checking permission: [Player name: {}, Permission: {}]", playerId, permission);
+			EventHelper.error(throwable, "Failed checking permission: [Player UUID: {}, Permission: {}]", playerId, permission);
 			return false;
 		}
 	}
@@ -292,7 +336,7 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed checking permission: [Player UUID: {}, Permission: {}]", playerName, permission);
+			EventHelper.error(throwable, "Failed checking permission: [Player name: {}, Permission: {}]", playerName, permission);
 			return false;
 		}
 	}

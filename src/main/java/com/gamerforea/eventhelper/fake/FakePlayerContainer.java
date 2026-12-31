@@ -168,6 +168,15 @@ public abstract class FakePlayerContainer
 			nbt.setString(NBT_OWNER_NAME, this.profile.getName());
 			nbt.setString(NBT_OWNER_UUID, this.profile.getId().toString());
 		}
+		else
+		{
+			// NBT переиспользуется между сохранениями: без очистки здесь останется
+			// прежний владелец и после перезагрузки вернутся его права.
+			nbt.removeTag(NBT_OWNER_NAME);
+			nbt.removeTag(NBT_OWNER_UUID);
+			nbt.removeTag("ownerName");
+			nbt.removeTag("ownerUUID");
+		}
 	}
 
 	public final void readFromNBT(NBTTagCompound nbt)

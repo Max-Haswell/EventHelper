@@ -1,5 +1,6 @@
 package com.gamerforea.eventhelper.command;
 
+import com.gamerforea.eventhelper.EventHelper;
 import com.gamerforea.eventhelper.config.ConfigUtils;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
@@ -28,5 +29,9 @@ public final class CommandReloadAllConfigs extends CommandBase
 		{
 			sender.addChatMessage(new ChatComponentText(configName + " config has been reloaded"));
 		}
+
+		// Ядро самого EventHelper не читается через аннотации, поэтому обновляем его отдельно.
+		EventHelper.reloadCoreConfig();
+		sender.addChatMessage(new ChatComponentText(EventHelper.CORE_CONFIG_NAME + " config has been reloaded"));
 	}
 }

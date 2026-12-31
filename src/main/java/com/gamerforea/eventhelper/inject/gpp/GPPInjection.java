@@ -1,5 +1,6 @@
 package com.gamerforea.eventhelper.inject.gpp;
 
+import com.gamerforea.eventhelper.EventHelper;
 import com.gamerforea.eventhelper.inject.PluginInjection;
 import com.gamerforea.eventhelper.util.InjectionUtils;
 import net.kaikk.mc.gpp.Claim;
@@ -7,6 +8,8 @@ import net.kaikk.mc.gpp.GriefPreventionPlus;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+
+import javax.annotation.Nonnull;
 
 public final class GPPInjection
 {
@@ -20,7 +23,7 @@ public final class GPPInjection
 			}
 			catch (Throwable throwable)
 			{
-				throwable.printStackTrace();
+				EventHelper.LOGGER.error("Failed creating GriefPreventionPlus injection", throwable);
 			}
 		return null;
 	}
@@ -28,25 +31,30 @@ public final class GPPInjection
 	public static final class Inj implements PluginInjection
 	{
 		@Override
-		public boolean isInPrivate(World world, int x, int y, int z)
+		public boolean isInPrivate(@Nonnull World world, int x, int y, int z)
 		{
-			GriefPreventionPlus plugin = GriefPreventionPlus.getInstance();
-			Claim claim = plugin.getDataStore().getClaimAt(new Location(world, x, y, z), false);
-			return claim != null;
+			return getClaim(world, x, y, z) != null;
 		}
 
 		@Override
-		public boolean isPrivateMember(Player player, int x, int y, int z)
+		public boolean isPrivateMember(@Nonnull World world, @Nonnull Player player, int x, int y, int z)
 		{
-			return this.isPrivateOwner(player, x, y, z);
+			Claim claim = getClaim(world, x, y, z);
+			// canBuild учитывает владельца, доверенных игроков, публичные права,
+			// подзоны и режим ignoreClaims - раньше членом клейма считался только владелец.
+			return claim == null || claim.canBuild(player) == null;
 		}
 
 		@Override
-		public boolean isPrivateOwner(Player player, int x, int y, int z)
+		public boolean isPrivateOwner(@Nonnull World world, @Nonnull Player player, int x, int y, int z)
 		{
-			GriefPreventionPlus plugin = GriefPreventionPlus.getInstance();
-			Claim claim = plugin.getDataStore().getClaimAt(new Location(player.getWorld(), x, y, z), false);
+			Claim claim = getClaim(world, x, y, z);
 			return claim != null && player.getUniqueId().equals(claim.getOwnerID());
+		}
+
+		private static Claim getClaim(@Nonnull World world, int x, int y, int z)
+		{
+			return GriefPreventionPlus.getInstance().getDataStore().getClaimAt(new Location(world, x, y, z), false);
 		}
 	}
 }
