@@ -18,3 +18,7 @@ run/
 # OS
 .DS_Store
 Thumbs.db
+
+# Артефакты релизного конвейера (создаются шагами workflow локально)
+dist/
+notes.md

@@ -40,7 +40,28 @@ public final class EventUtils
 			Player bPlayer = toBukkitEntity(player);
 			// Мир может быть неизвестен Bukkit (toBukkitWorld вернул null): раньше это был NPE
 			// на каждый вызов в горячем пути, теперь - обычный fail-closed.
-			if (bPlayer == null || bPlayer.getWorld() == null)
+			if (bPlayer == null)
+				return true;
+
+			return cantBreak(bPlayer, x, y, z);
+		}
+		catch (Throwable throwable)
+		{
+			EventHelper.error(throwable, "Failed call BlockBreakEvent: [Player: {}, X:{}, Y:{}, Z:{}]", String.valueOf(player), x, y, z);
+			return true;
+		}
+	}
+
+	/**
+	 * То же, что {@link #cantBreak(EntityPlayer, int, int, int)}, но для уже сконвертированного
+	 * Bukkit-игрока. Нужно горячему пути: взрыв проверяет тысячи блоков, и конвертация через
+	 * рефлексию на каждый блок не имеет смысла.
+	 */
+	public static boolean cantBreak(@Nonnull Player bPlayer, int x, int y, int z)
+	{
+		try
+		{
+			if (bPlayer.getWorld() == null)
 				return true;
 
 			BlockBreakEvent event = new BlockBreakEvent(bPlayer.getWorld().getBlockAt(x, y, z), bPlayer);
@@ -49,7 +70,7 @@ public final class EventUtils
 		}
 		catch (Throwable throwable)
 		{
-			EventHelper.error(throwable, "Failed call BlockBreakEvent: [Player: {}, X:{}, Y:{}, Z:{}]", String.valueOf(player), x, y, z);
+			EventHelper.error(throwable, "Failed call BlockBreakEvent: [Player: {}, X:{}, Y:{}, Z:{}]", String.valueOf(bPlayer), x, y, z);
 			return true;
 		}
 	}

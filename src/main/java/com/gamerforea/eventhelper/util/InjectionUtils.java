@@ -4,6 +4,7 @@ import com.gamerforea.eventhelper.EventHelper;
 import com.google.common.io.ByteStreams;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
 
 import javax.annotation.Nullable;
 import java.io.InputStream;
@@ -19,7 +20,11 @@ public final class InjectionUtils
 	// Need Inj subclass
 	public static Class<?> injectClass(String pluginName, Class<?> clazz)
 	{
-		Plugin plugin = Bukkit.getPluginManager().getPlugin(pluginName);
+		PluginManager manager = Bukkit.getPluginManager();
+		if (manager == null)
+			return null;
+
+		Plugin plugin = manager.getPlugin(pluginName);
 		if (plugin == null)
 			return null;
 

@@ -21,6 +21,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.ForgeEventFactory;
+import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 
 import javax.annotation.Nonnull;
@@ -137,6 +138,18 @@ public final class ExplosionByPlayer extends Explosion
 	private Set<ChunkPosition> getPositions()
 	{
 		Set<ChunkPosition> set = new HashSet<>();
+		// Конвертация игрока в Bukkit-сущность идёт через рефлексию: в цикле по тысячам
+		// блоков её нельзя делать на каждый блок, поэтому резолвим один раз.
+		Player bPlayer = null;
+		try
+		{
+			bPlayer = ConvertUtils.toBukkitEntity(this.player);
+		}
+		catch (Throwable throwable)
+		{
+			EventHelper.error(throwable, "Failed converting explosion player, blocks are not broken: [Player: {}]", String.valueOf(this.player));
+		}
+
 		for (int i = 0; i < 16; ++i)
 		{
 			for (int j = 0; j < 16; ++j)
@@ -178,7 +191,8 @@ public final class ExplosionByPlayer extends Explosion
 							{
 								// BlockBreakEvent для воздуха - это лишние тысячи событий на взрыв
 								// (и некорректные события для плагинов), поэтому спрашиваем только блоки.
-								if (isAir || !EventUtils.cantBreak(this.player, x, y, z))
+								// bPlayer == null - конвертация не удалась: блок не добавляем (fail-closed).
+								if (isAir || (bPlayer != null && !EventUtils.cantBreak(bPlayer, x, y, z)))
 									set.add(new ChunkPosition(x, y, z));
 							}
 

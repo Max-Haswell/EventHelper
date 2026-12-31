@@ -7,15 +7,18 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class InjectionManager
 {
-	private static final List<PluginInjection> injections = new ArrayList<>();
+	// Читается в горячем пути (проверка на каждый блок взрыва), меняется только в init/reset:
+	// CopyOnWriteArrayList даёт итерацию без блокировки и без ConcurrentModificationException.
+	private static final List<PluginInjection> injections = new CopyOnWriteArrayList<>();
 
 	private static volatile boolean initialized;
 	private static volatile boolean failed;
@@ -25,10 +28,23 @@ public final class InjectionManager
 		injections.clear();
 		failed = false;
 
-		initInjection("WorldGuard", WGInjection.getInjection());
-		initInjection("GriefPreventionPlus", GPPInjection.getInjection());
-
-		initialized = true;
+		try
+		{
+			initInjection("WorldGuard", WGInjection.getInjection());
+			initInjection("GriefPreventionPlus", GPPInjection.getInjection());
+		}
+		catch (Throwable throwable)
+		{
+			// Исключение здесь (например, Bukkit ещё не поднялся) раньше оставляло менеджер
+			// в состоянии "не инициализирован" - это fail-open: проверки разрешают всё.
+			// Кроме того, исключение уходило в FMLServerStartedEvent и роняло старт сервера.
+			failed = true;
+			EventHelper.LOGGER.error("Failed initializing region protection hooks", throwable);
+		}
+		finally
+		{
+			initialized = true;
+		}
 
 		if (failed)
 			EventHelper.LOGGER.error("Region protection is not hooked: checks work fail-closed and deny actions in protected areas!");
@@ -47,6 +63,14 @@ public final class InjectionManager
 		failed = false;
 	}
 
+	@Nullable
+	private static Plugin findPlugin(String pluginName)
+	{
+		PluginManager manager = Bukkit.getPluginManager();
+		// Bukkit может быть ещё не готов (мод вызвал init() слишком рано).
+		return manager == null ? null : manager.getPlugin(pluginName);
+	}
+
 	private static void initInjection(String pluginName, PluginInjection injection)
 	{
 		if (injection != null)
@@ -55,7 +79,7 @@ public final class InjectionManager
 			return;
 		}
 
-		Plugin plugin = Bukkit.getPluginManager().getPlugin(pluginName);
+		Plugin plugin = findPlugin(pluginName);
 		if (plugin == null)
 			return;
 
