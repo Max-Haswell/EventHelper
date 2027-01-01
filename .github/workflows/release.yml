@@ -72,7 +72,22 @@ jobs:
         run: ./gradlew setupCIWorkspace --no-daemon --stacktrace
 
       - name: Build
-        run: ./gradlew build --no-daemon --stacktrace
+        run: |
+          # Вывод сохраняется, чтобы при падении компиляции показать ошибки в аннотациях
+          # прогона: логи шага недоступны через API, а аннотации - доступны.
+          set -o pipefail
+          ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # Ошибки компиляции печатаются рабочими командами GitHub: они попадают в аннотации
+      # прогона и остаются видны даже там, где полный лог шага недоступен.
+      - name: Report build errors
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            grep -E '(\.java:[0-9]+:|error:|What went wrong)' build.log | head -40 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+          fi
 
       - name: Collect jars
         run: |
