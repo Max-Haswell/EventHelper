@@ -104,11 +104,44 @@ jobs:
           # Повторный прогон по тому же тегу не должен падать, но и не должен оставлять
           # сервер без релиза: раньше релиз удалялся перед созданием, и падение
           # gh release create означало, что релиза больше нет вовсе.
+          #
+          # --draft=false обязателен: если тег удалили и запушили заново (так проверяли
+          # повторный прогон на v4), GitHub превращает релиз в ЧЕРНОВИК. Черновик виден
+          # только владельцу, не отдаёт ссылок на ассеты и не может быть Latest - именно
+          # так v4 и остался "незавершённым".
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.jar --clobber
-            gh release edit "$tag" --title "EventHelper - $tag" --notes-file notes.md
+            gh release edit "$tag" --title "EventHelper - $tag" --notes-file notes.md --draft=false
           else
             gh release create "$tag" dist/*.jar \
               --title "EventHelper - $tag" \
               --notes-file notes.md
+          fi
+
+      # Сборка считается успешной только если релиз реально опубликован: черновик или
+      # релиз с неполным набором ассетов - это провал, а не "почти получилось".
+      - name: Verify release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft)
+          assets=$(gh release view "$tag" --json assets --jq '.assets | length')
+          echo "release $tag: draft=$draft assets=$assets"
+          if [ "$draft" != "false" ]; then
+            echo "::error::release $tag is still a draft: it is invisible on the releases page and has no download links"
+            exit 1
+          fi
+          if [ "$assets" -lt 3 ]; then
+            echo "::error::release $tag has $assets assets, expected 3 (jar, -dev, -sources)"
+            exit 1
+          fi
+          # Бейдж Latest должен стоять на самой новой версии: публикация старого черновика
+          # (gh release edit --draft=false) делает Latest именно его.
+          latest=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -1)
+          if [ -n "$latest" ] && gh release view "$latest" >/dev/null 2>&1; then
+            gh release edit "$latest" --latest
+            echo "latest release: $latest"
           fi
