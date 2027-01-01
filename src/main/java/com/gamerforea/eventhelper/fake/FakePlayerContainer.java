@@ -13,6 +13,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.FakePlayer;
+import org.bukkit.entity.Player;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -169,7 +170,13 @@ public abstract class FakePlayerContainer
 			if (player == null)
 				return true;
 
-			return EventUtils.cantBreak(player, ConvertUtils.toBukkitWorld(this.getWorld()), (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+			// Перегрузка с миром принимает Bukkit-игрока: конвертируем один раз на вызов,
+			// а не на каждый блок (для взрывов этим путём не ходят).
+			Player bPlayer = ConvertUtils.toBukkitEntity(player);
+			if (bPlayer == null)
+				return true;
+
+			return EventUtils.cantBreak(bPlayer, ConvertUtils.toBukkitWorld(this.getWorld()), (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
 		}
 		catch (Throwable throwable)
 		{
