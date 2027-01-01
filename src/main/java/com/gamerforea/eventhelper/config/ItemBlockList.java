@@ -28,7 +28,7 @@ public final class ItemBlockList
 	// CopyOnWriteArraySet: load() читает набор в том потоке, который спрашивает список,
 	// а /reloadallconfigs переписывает его с главного - обычный HashSet дал бы
 	// ConcurrentModificationException прямо в contains().
-	private final Set<String> rawSet = new CopyOnWriteArraySet<>();
+	private volatile Set<String> rawSet = new CopyOnWriteArraySet<>();
 	// Разобранные списки публикуются целой ссылкой (см. load()): мод может спрашивать
 	// список из другого потока (взрыв, асинхронная задача), и промежуточное состояние
 	// "карты уже очищены, но ещё не заполнены" читалось как "запрещённых блоков нет".
@@ -48,12 +48,12 @@ public final class ItemBlockList
 			this.addRaw(Arrays.asList(DEFAULT_VALUES));
 	}
 
-	public void clear()
+	public synchronized void clear()
 	{
+		this.rawSet = new CopyOnWriteArraySet<>();
 		this.loaded = true;
 		this.items = Collections.emptyMap();
 		this.blocks = Collections.emptyMap();
-		this.rawSet.clear();
 	}
 
 	public Set<String> getRaw()
@@ -61,12 +61,29 @@ public final class ItemBlockList
 		return Collections.unmodifiableSet(this.rawSet);
 	}
 
-	public void addRaw(@Nonnull Collection<String> strings)
+	public synchronized void addRaw(@Nonnull Collection<String> strings)
 	{
 		this.loaded = false;
 		this.items = Collections.emptyMap();
 		this.blocks = Collections.emptyMap();
 		this.rawSet.addAll(strings);
+	}
+
+	/**
+	 * Заменяет весь набор строк одной операцией.
+	 *
+	 * <p>Через {@code clear()} + {@code addRaw()} это делать нельзя: между вызовами список
+	 * выглядит "загруженным и пустым", и проверка, попавшая в это окно (например, во время
+	 * {@code /reloadallconfigs}), считает, что запрещённых блоков нет - правило из конфига
+	 * молча перестаёт работать. Так же набор обновляет {@link ConfigUtils}.</p>
+	 */
+	public synchronized void setRaw(@Nonnull Collection<String> strings)
+	{
+		Set<String> raw = new CopyOnWriteArraySet<>(strings);
+		this.rawSet = raw;
+		this.items = Collections.emptyMap();
+		this.blocks = Collections.emptyMap();
+		this.loaded = false;
 	}
 
 	public boolean isEmpty()
@@ -99,21 +116,36 @@ public final class ItemBlockList
 
 	private void load()
 	{
+		// Быстрый путь без блокировки: флаг volatile, набор публикуется одной ссылкой.
 		if (this.loaded)
 			return;
 
-		// Реестры игры заполняются не сразу: если разобрать список раньше (например,
-		// при чтении конфига в preInit), он навсегда останется пустым.
-		if (!Loader.instance().hasReachedState(LoaderState.AVAILABLE))
+		// Медленный путь под замком: иначе читатель мог разобрать набор, пока addRaw/setRaw
+		// его ещё заполняли, и поставить loaded = true - список остался бы устаревшим навсегда
+		// (правило из конфига не применялось до следующей перезагрузки).
+		synchronized (this)
 		{
-			if (!this.warnedNotReady)
-			{
-				this.warnedNotReady = true;
-				EventHelper.LOGGER.warn("Item/block list requested before game registries are ready, loading deferred");
-			}
-			return;
-		}
+			if (this.loaded)
+				return;
 
+			// Реестры игры заполняются не сразу: если разобрать список раньше (например,
+			// при чтении конфига в preInit), он навсегда останется пустым.
+			if (!Loader.instance().hasReachedState(LoaderState.AVAILABLE))
+			{
+				if (!this.warnedNotReady)
+				{
+					this.warnedNotReady = true;
+					EventHelper.LOGGER.warn("Item/block list requested before game registries are ready, loading deferred");
+				}
+				return;
+			}
+
+			this.loadLocked();
+		}
+	}
+
+	private void loadLocked()
+	{
 		FMLControlledNamespacedRegistry<Item> itemRegistry = GameData.getItemRegistry();
 		FMLControlledNamespacedRegistry<Block> blockRegistry = GameData.getBlockRegistry();
 

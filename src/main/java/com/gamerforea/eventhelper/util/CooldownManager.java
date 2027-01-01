@@ -1,5 +1,6 @@
 package com.gamerforea.eventhelper.util;
 
+import com.gamerforea.eventhelper.EventHelper;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -14,7 +15,11 @@ public class CooldownManager<T>
 {
 	private final TObjectLongMap<T> cooldowns = new TObjectLongHashMap<>();
 	private final long cooldown;
-	private boolean registered;
+	private volatile boolean registered;
+	// unregister() вызывается явно (например, при выходе игрока): после него менеджер
+	// не должен снова подписаться на шину при первом add().
+	private volatile boolean closed;
+	private boolean registrationFailureLogged;
 
 	public CooldownManager(long cooldown, @Nonnull TimeUnit timeUnit)
 	{
@@ -26,10 +31,39 @@ public class CooldownManager<T>
 	public CooldownManager(long cooldownInTicks)
 	{
 		this.cooldown = Math.max(0, cooldownInTicks);
-		if (this.cooldown > 0)
+		// Подписка не может бросать исключение в конструктор: менеджер создают и в статических
+		// инициализаторах модов, и на клиентской стороне, и во время остановки сервера, когда
+		// шина FML уже недоступна - раньше один кулдаун ломал загрузку всего мода.
+		this.tryRegister();
+	}
+
+	/**
+	 * Подписывает менеджер на серверный тик.
+	 *
+	 * @return true, если менеджер подписан
+	 */
+	private boolean tryRegister()
+	{
+		if (this.closed || this.registered || this.cooldown <= 0)
+			return this.registered;
+
+		try
 		{
 			FMLCommonHandler.instance().bus().register(this);
 			this.registered = true;
+			return true;
+		}
+		catch (Throwable throwable)
+		{
+			// Шина ещё не создана (менеджер построен слишком рано) или уже остановлена.
+			// Сообщаем один раз и повторим попытку при первом add(): без подписки тики
+			// не идут, и кулдаун никогда не закончится.
+			if (!this.registrationFailureLogged)
+			{
+				this.registrationFailureLogged = true;
+				EventHelper.LOGGER.warn("Cooldown manager is not registered on the tick bus yet, retrying on first use: {}", String.valueOf(throwable));
+			}
+			return false;
 		}
 	}
 
@@ -39,10 +73,19 @@ public class CooldownManager<T>
 	 */
 	public final void unregister()
 	{
+		this.closed = true;
 		if (this.registered)
 		{
 			this.registered = false;
-			FMLCommonHandler.instance().bus().unregister(this);
+			try
+			{
+				FMLCommonHandler.instance().bus().unregister(this);
+			}
+			catch (Throwable throwable)
+			{
+				// Шина уже остановлена (выгрузка мира/остановка сервера): отписка не нужна.
+				EventHelper.LOGGER.debug("Failed unregistering cooldown manager: {}", String.valueOf(throwable));
+			}
 		}
 	}
 
@@ -63,6 +106,11 @@ public class CooldownManager<T>
 	{
 		if (this.cooldown <= 0)
 			return true;
+
+		// Вторая попытка подписки: если конструктор вызывали до готовности шины FML,
+		// без этого тики не пошли бы и кулдаун стал бы вечным.
+		if (!this.registered)
+			this.tryRegister();
 
 		synchronized (this.cooldowns)
 		{

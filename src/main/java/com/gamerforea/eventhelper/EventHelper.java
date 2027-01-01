@@ -101,6 +101,15 @@ public final class EventHelper
 		applyCoreConfig(cfg);
 		cfg.save();
 
+		// Инъекции применяются до работы с менеджером плагинов: раньше здесь был ранний
+		// return, и при недоступном Bukkit настройка pluginHooking не применялась вовсе.
+		// Инъекции при этом оставались прежними (или отсутствовали), а isInPrivate/isPrivateAllow
+		// разрешали всё - то есть защита регионов молча выключалась до перезапуска сервера.
+		if (pluginHooking)
+			InjectionManager.init();
+		else
+			InjectionManager.reset();
+
 		PluginManager plManager = Bukkit.getPluginManager();
 		if (plManager == null)
 		{
@@ -127,11 +136,6 @@ public final class EventHelper
 			}
 		}
 		hookPlugins = hooks;
-
-		if (pluginHooking)
-			InjectionManager.init();
-		else
-			InjectionManager.reset();
 	}
 
 	/**

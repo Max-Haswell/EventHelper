@@ -1,6 +1,7 @@
 package com.gamerforea.eventhelper.fake;
 
 import com.gamerforea.eventhelper.EventHelper;
+import com.gamerforea.eventhelper.util.ConvertUtils;
 import com.gamerforea.eventhelper.util.EventUtils;
 import com.gamerforea.eventhelper.util.ExplosionByPlayer;
 import com.gamerforea.eventhelper.util.FastUtils;
@@ -70,11 +71,27 @@ public abstract class FakePlayerContainer
 	{
 		if (this.player != null)
 			return FastUtils.getFake(this.getWorld(), this.player);
-		if (this.profile != null)
-			return this.player = FastUtils.getFake(this.getWorld(), this.profile);
+
+		// profile - публичное поле (совместимость с 1.7.10-1.13.1): сюда могли положить
+		// неполный GameProfile мимо setProfile(). FakePlayerFactory на таком профиле падает,
+		// поэтому неполный профиль игнорируется и берётся фейковый игрок мода.
+		GameProfile profile = this.validProfile();
+		if (profile != null)
+			return this.player = FastUtils.getFake(this.getWorld(), profile);
 		if (this.modFake != null)
 			return FastUtils.getFake(this.getWorld(), this.modFake);
 		return this.modFake = FastUtils.getFake(this.getWorld(), this.modFakeProfile);
+	}
+
+	/**
+	 * Профиль владельца, только если он полный (есть имя и UUID). Неполный профиль
+	 * равносилен его отсутствию: с ним не построить ни фейкового игрока, ни NBT.
+	 */
+	@Nullable
+	private GameProfile validProfile()
+	{
+		GameProfile profile = this.profile;
+		return profile != null && profile.isComplete() ? profile : null;
 	}
 
 	public final void setRealPlayer(@Nullable Entity entity)
@@ -96,7 +113,7 @@ public abstract class FakePlayerContainer
 	public final void setParent(@Nullable FakePlayerContainer container)
 	{
 		this.reset();
-		if (container != null && container.profile != null)
+		if (container != null && container.validProfile() != null)
 		{
 			this.profile = container.profile;
 			this.player = container.player;
@@ -107,7 +124,7 @@ public abstract class FakePlayerContainer
 	@Nullable
 	public final GameProfile getProfile()
 	{
-		return this.profile;
+		return this.validProfile();
 	}
 
 	public final void setProfile(@Nullable Entity entity)
@@ -126,14 +143,40 @@ public abstract class FakePlayerContainer
 		this.profile = profile == null || !profile.isComplete() ? null : profile;
 	}
 
+	/**
+	 * Проверка ломания блока от лица владельца контейнера.
+	 *
+	 * <p>Мир берётся у контейнера, а не у игрока: фейковый игрок живёт в мире сервера, и для
+	 * тайла/сущности из другого измерения BlockBreakEvent строился по чужому миру - WG/GPP
+	 * проверяли регионы не того мира, и ломать блоки в привате было можно. Неизвестный мир
+	 * даёт "ломать нельзя" (fail-closed).</p>
+	 */
 	public final boolean cantBreak(int x, int y, int z)
 	{
-		return EventUtils.cantBreak(this.get(), x, y, z);
+		return this.cantBreakInWorld(x, y, z);
 	}
 
 	public final boolean cantBreak(double x, double y, double z)
 	{
-		return EventUtils.cantBreak(this.get(), x, y, z);
+		return this.cantBreakInWorld(x, y, z);
+	}
+
+	private boolean cantBreakInWorld(double x, double y, double z)
+	{
+		try
+		{
+			EntityPlayer player = this.get();
+			if (player == null)
+				return true;
+
+			return EventUtils.cantBreak(player, ConvertUtils.toBukkitWorld(this.getWorld()), (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+		}
+		catch (Throwable throwable)
+		{
+			// EventUtils уже логирует свои ошибки; здесь остаются сбои конвертации мира/игрока.
+			EventHelper.error(throwable, "Failed checking block break for fake player: [X: {}, Y: {}, Z: {}]", x, y, z);
+			return true;
+		}
 	}
 
 	public final boolean cantDamage(@Nonnull Entity target)
@@ -164,10 +207,11 @@ public abstract class FakePlayerContainer
 
 	public final void writeToNBT(NBTTagCompound nbt)
 	{
-		if (this.profile != null)
+		GameProfile profile = this.validProfile();
+		if (profile != null)
 		{
-			nbt.setString(NBT_OWNER_NAME, this.profile.getName());
-			nbt.setString(NBT_OWNER_UUID, this.profile.getId().toString());
+			nbt.setString(NBT_OWNER_NAME, profile.getName());
+			nbt.setString(NBT_OWNER_UUID, profile.getId().toString());
 		}
 		else
 		{

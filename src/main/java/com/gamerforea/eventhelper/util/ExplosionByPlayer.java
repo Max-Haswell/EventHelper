@@ -69,6 +69,20 @@ public final class ExplosionByPlayer extends Explosion
 	@Override
 	public final void doExplosionA()
 	{
+		// Клиентский мир: разрушение и урон выполняет сервер, а Bukkit-мир для клиентского
+		// мира не существует. Раньше здесь всё равно шёл полный расчёт: на каждый взрыв
+		// получались тысячи неудачных конвертаций и записей в лог.
+		if (this.world == null || this.world.isRemote)
+			return;
+
+		// Взрыв нулевого (или отрицательного) размера ничего не делает, но успевает
+		// собрать список из 4096 лучей - выходим так же, как ванильный Explosion.
+		if (this.explosionSize <= 0)
+		{
+			super.doExplosionA();
+			return;
+		}
+
 		if (!EventHelper.explosions)
 		{
 			// Конфиг выключает проверки регионов/плагинов, а не сами взрывы: раньше взрыв

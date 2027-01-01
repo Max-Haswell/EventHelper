@@ -234,8 +234,9 @@ public final class ConfigUtils
 					ItemBlockList list = (ItemBlockList) field.get(null);
 					Objects.requireNonNull(list, field + " value must not be null");
 					Set<String> values = readStringCollection(cfg, name, annotation.category(), annotation.comment(), new HashSet<>(list.getRaw()));
-					list.clear();
-					list.addRaw(values);
+					// Один вызов вместо clear() + addRaw(): между ними список выглядел пустым,
+					// и проверка в этом окне считала, что запрещённых блоков нет.
+					list.setRaw(values);
 				}
 				else if (annotationType == ConfigClassSet.class)
 				{
@@ -248,8 +249,9 @@ public final class ConfigUtils
 					ClassSet<?> classSet = (ClassSet<?>) field.get(null);
 					Objects.requireNonNull(classSet, field + " value must not be null");
 					Set<String> values = readStringCollection(cfg, name, annotation.category(), annotation.comment(), new HashSet<>(classSet.getRaw()));
-					classSet.clear();
-					classSet.addRaw(values);
+					// См. ItemBlockList#setRaw: пустой набор в окне перезагрузки означал бы
+					// "запрещённых классов нет".
+					classSet.setRaw(values);
 				}
 				else if (annotationType == ConfigEnum.class)
 				{

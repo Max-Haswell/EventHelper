@@ -167,12 +167,19 @@ public final class ItemInventoryValidator
 		if (base.getItem() != comparison.getItem())
 			return false;
 
-		if (!base.hasTagCompound() || !comparison.hasTagCompound())
-			return false;
+		String baseUID = base.hasTagCompound() ? this.getId(base.getTagCompound()) : null;
+		String comparisonUID = comparison.hasTagCompound() ? this.getId(comparison.getTagCompound()) : null;
 
-		String baseUID = this.getId(base.getTagCompound());
-		String comparisonUID = this.getId(comparison.getTagCompound());
-		return baseUID != null && baseUID.equals(comparisonUID);
+		// UID есть хотя бы с одной стороны - сравниваем строго по нему: копия без UID
+		// считается чужим предметом (fail-closed), иначе UID можно было бы "потерять".
+		if (baseUID != null || comparisonUID != null)
+			return baseUID != null && baseUID.equals(comparisonUID);
+
+		// UID нет ни у одной копии: предмет создан до установки мода или с
+		// generateIdIfAbsent = false. Раньше такие предметы не проходили проверку никогда
+		// (canInteractWith всегда false), то есть механика мода просто не работала.
+		// Сравниваем сам стек: тот же предмет, та же мета, тот же NBT.
+		return base.getItemDamage() == comparison.getItemDamage() && ItemStack.areItemStackTagsEqual(base, comparison);
 	}
 
 	/**

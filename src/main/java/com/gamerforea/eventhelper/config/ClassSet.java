@@ -16,7 +16,7 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 	// CopyOnWriteArraySet: набор переписывается при /reloadallconfigs, а contains/iterator
 	// вызываются из обработчиков мода - обычный HashSet дал бы ConcurrentModificationException
 	// в итераторе и "рваный" ответ в contains.
-	private final Set<Class<? extends T>> classes = new CopyOnWriteArraySet<>();
+	private volatile Set<Class<? extends T>> classes = new CopyOnWriteArraySet<>();
 	private final Class<T> baseClass;
 
 	public ClassSet(@Nonnull Class<T> baseClass)
@@ -71,7 +71,21 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 
 	public void clear()
 	{
-		this.classes.clear();
+		this.classes = new CopyOnWriteArraySet<>();
+	}
+
+	/**
+	 * Заменяет набор классов одной операцией (так его обновляет {@link ConfigUtils}).
+	 *
+	 * <p>Через {@code clear()} + {@code addRaw()} этого делать нельзя: между вызовами набор
+	 * пуст, и проверка в этом окне (например, во время {@code /reloadallconfigs}) ответит
+	 * "класс не запрещён", хотя правило из конфига осталось.</p>
+	 */
+	public void setRaw(@Nonnull Collection<String> classNames)
+	{
+		Set<Class<? extends T>> classes = new CopyOnWriteArraySet<>();
+		this.parseInto(classes, classNames);
+		this.classes = classes;
 	}
 
 	public boolean add(@Nonnull Class<? extends T> clazz)
@@ -81,13 +95,18 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 
 	public void addRaw(@Nonnull Collection<String> classNames)
 	{
+		this.parseInto(this.classes, classNames);
+	}
+
+	private void parseInto(@Nonnull Set<Class<? extends T>> target, @Nonnull Collection<String> classNames)
+	{
 		for (String className : classNames)
 		{
 			try
 			{
 				Class<?> clazz = Class.forName(className);
 				if (this.baseClass.isAssignableFrom(clazz))
-					this.add((Class<? extends T>) clazz);
+					target.add((Class<? extends T>) clazz);
 				else if (EventHelper.debug)
 					EventHelper.LOGGER.warn("Class {} is not assignable from {}", className, this.baseClass.getName());
 			}
