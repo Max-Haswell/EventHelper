@@ -91,7 +91,13 @@ public final class ConvertUtils
 		org.bukkit.World bukkitWorld = resolveBukkitWorld(world, dimension);
 		if (bukkitWorld != null)
 		{
-			DIMENSION_WORLDS.put(dimension, bukkitWorld.getName());
+			// Кэшируется только мир, который действительно относится к этому измерению.
+			// Фолбэк по имени (resolveBukkitWorld его возвращает, когда совпадение по
+			// измерению не нашлось) в кэш класть нельзя: на сервере без доступного
+			// CraftWorld#getHandle сверки на чтении кэша нет, и чужой мир остался бы
+			// ответом для этого измерения навсегда, даже когда настоящий мир загрузится.
+			if (handleOf(bukkitWorld) == world || dimensionOf(bukkitWorld) == dimension)
+				DIMENSION_WORLDS.put(dimension, bukkitWorld.getName());
 			return bukkitWorld;
 		}
 

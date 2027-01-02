@@ -35,6 +35,11 @@ public final class InjectionManager
 		{
 			// Bukkit ещё не поднялся: про защитные плагины ничего не известно. Не выдаём
 			// это за "плагинов нет" - иначе администратор ищет причину не в том месте.
+			// И это не "успешно инициализировано без плагинов": пустой набор при
+			// failed = false означал бы fail-open (isInPrivate = false, разрешить всё),
+			// поэтому неизвестное состояние помечается как отказ - проверки работают
+			// fail-closed до запуска Bukkit и следующего /reloadallconfigs.
+			failed = true;
 			EventHelper.LOGGER.error("Bukkit plugin manager is not available: protection plugins cannot be hooked yet, run /reloadallconfigs after the server is fully started");
 		}
 		else

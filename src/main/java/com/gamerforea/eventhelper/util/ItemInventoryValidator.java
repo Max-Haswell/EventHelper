@@ -132,7 +132,11 @@ public final class ItemInventoryValidator
 
 	public boolean canInteractWith(EntityPlayer player)
 	{
-		if (this.itemInHotbar && this.slotIndex >= 0 && this.slotIndex != player.inventory.currentItem)
+		// Требование "предмет выбран" имеет смысл только для хотбара (0..8): currentItem
+		// бывает только таким. Раньше при slotIndex >= 9 (основной инвентарь) и оставшемся
+		// по умолчанию itemInHotbar = true условие было невыполнимо всегда, и валидатор
+		// навсегда запрещал взаимодействовать с предметом из основного инвентаря.
+		if (this.itemInHotbar && this.slotIndex >= 0 && this.slotIndex < 9 && this.slotIndex != player.inventory.currentItem)
 			return false;
 		if (this.stack != null)
 		{

@@ -37,12 +37,16 @@ public class CooldownManager<T>
 		this.tryRegister();
 	}
 
+	// Синхронизировано: add() могут дёргать из нескольких потоков (карта кулдаунов для
+	// этого уже защищена монитором cooldowns), и без замка два потока одновременно
+	// увидели бы !registered и подписали бы объект на шину дважды - тогда onTick
+	// приходил бы дважды за тик и кулдаун истекал бы вдвое быстрее.
 	/**
 	 * Подписывает менеджер на серверный тик.
 	 *
 	 * @return true, если менеджер подписан
 	 */
-	private boolean tryRegister()
+	private synchronized boolean tryRegister()
 	{
 		if (this.closed || this.registered || this.cooldown <= 0)
 			return this.registered;
@@ -71,7 +75,7 @@ public class CooldownManager<T>
 	 * Отписывает менеджер от шины событий. Обязательно вызывать, если менеджер создаётся
 	 * на игрока/сущность/тайл: шина FML держит сильную ссылку и без этого объекта не соберёт GC.
 	 */
-	public final void unregister()
+	public final synchronized void unregister()
 	{
 		this.closed = true;
 		if (this.registered)

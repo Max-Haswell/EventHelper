@@ -141,15 +141,22 @@ public final class ConfigUtils
 	{
 		try
 		{
-			for (Field field : configClass.getDeclaredFields())
+			// Поля читаются по всей цепочке суперклассов: раньше смотрелись только
+			// объявленные в самом классе, и аннотированные поля базового класса молча
+			// игнорировались (а имя конфига для подкласса без собственного @Config
+			// вообще не находилось - теперь @Config помечен @Inherited).
+			for (Class<?> current = configClass; current != null && current != Object.class; current = current.getSuperclass())
 			{
-				try
+				for (Field field : current.getDeclaredFields())
 				{
-					readConfigProperty(cfg, field);
-				}
-				catch (Throwable throwable)
-				{
-					EventHelper.LOGGER.error("Failed reading property {} in config {}", field, cfg.getConfigFile().getName(), throwable);
+					try
+					{
+						readConfigProperty(cfg, field);
+					}
+					catch (Throwable throwable)
+					{
+						EventHelper.LOGGER.error("Failed reading property {} in config {}", field, cfg.getConfigFile().getName(), throwable);
+					}
 				}
 			}
 		}
@@ -166,9 +173,20 @@ public final class ConfigUtils
 		if (Modifier.isStatic(field.getModifiers()))
 		{
 			field.setAccessible(true);
+
+			// Раньше этот случай обещали запретить, но не запрещали: все аннотации
+			// применялись по очереди, и поле успевало измениться одной из них до того,
+			// как вторая падала на проверке типа. Теперь отказ происходит до применения.
+			int configAnnotations = 0;
 			for (Annotation declaredAnnotation : field.getDeclaredAnnotations())
 			{
-				// Handle all annotations to throw expection if field have multiple config annotations
+				if (isConfigAnnotation(declaredAnnotation.annotationType()))
+					configAnnotations++;
+			}
+			Preconditions.checkArgument(configAnnotations <= 1, field + " must have at most one config annotation");
+
+			for (Annotation declaredAnnotation : field.getDeclaredAnnotations())
+			{
 
 				Class<? extends Annotation> annotationType = declaredAnnotation.annotationType();
 				if (annotationType == ConfigBoolean.class)
@@ -295,6 +313,18 @@ public final class ConfigUtils
 				}
 			}
 		}
+	}
+
+	private static boolean isConfigAnnotation(@Nonnull Class<? extends Annotation> annotationType)
+	{
+		return annotationType == ConfigBoolean.class
+			|| annotationType == ConfigFloat.class
+			|| annotationType == ConfigInt.class
+			|| annotationType == ConfigString.class
+			|| annotationType == ConfigItemBlockList.class
+			|| annotationType == ConfigClassSet.class
+			|| annotationType == ConfigEnum.class
+			|| annotationType == ConfigStringCollection.class;
 	}
 
 	private static void checkType(@Nonnull Field field, @Nonnull Class<?> expectedType)

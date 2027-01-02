@@ -58,7 +58,10 @@ public final class ItemBlockList
 
 	public Set<String> getRaw()
 	{
-		return Collections.unmodifiableSet(this.rawSet);
+		// Снимок, а не живая обёртка: раньше возвращалась обёртка над внутренним набором,
+		// которая после addRaw() менялась "сама", а после setRaw() (набор заменяется
+		// целиком) навсегда оставалась со старым содержимым. У ClassSet всегда был снимок.
+		return Collections.unmodifiableSet(new CopyOnWriteArraySet<>(this.rawSet));
 	}
 
 	public synchronized void addRaw(@Nonnull Collection<String> strings)
