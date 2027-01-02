@@ -128,7 +128,7 @@ public final class FastUtils
 			{
 				try
 				{
-					FakePlayer rebound = FakePlayerFactory.get((WorldServer) target, fake.getProfile());
+					FakePlayer rebound = FakePlayerFactory.get((WorldServer) target, fake.getGameProfile());
 					if (rebound != fake)
 					{
 						rebound.worldObj = target;
