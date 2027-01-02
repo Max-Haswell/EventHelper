@@ -13,6 +13,8 @@ import java.io.File;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -300,8 +302,8 @@ public final class ConfigUtils
 				}
 				else if (annotationType == ConfigStringCollection.class)
 				{
-					// TODO Check generic type
 					checkType(field, Collection.class);
+					checkStringCollectionType(field);
 
 					ConfigStringCollection annotation = (ConfigStringCollection) declaredAnnotation;
 					String name = annotation.name().isEmpty() ? field.getName() : annotation.name();
@@ -313,6 +315,23 @@ public final class ConfigUtils
 				}
 			}
 		}
+	}
+
+	/**
+	 * Конкретный неверный тип параметра коллекции отклоняется до чтения: раньше
+	 * {@code Collection<Integer>} молча заполнялся строками (erasure), а при непустой
+	 * коллекции чтение падало ArrayStoreException уже без понятной причины. Сырые типы,
+	 * подклассы и wildcard'ы не проверяются - для них тип из объявления поля не получить.
+	 */
+	private static void checkStringCollectionType(@Nonnull Field field)
+	{
+		Type genericType = field.getGenericType();
+		if (!(genericType instanceof ParameterizedType))
+			return;
+
+		Type[] arguments = ((ParameterizedType) genericType).getActualTypeArguments();
+		if (arguments.length == 1 && arguments[0] instanceof Class && arguments[0] != String.class)
+			throw new IllegalArgumentException(field + " @ConfigStringCollection requires a Collection<String> (real type argument is " + arguments[0] + ')');
 	}
 
 	private static boolean isConfigAnnotation(@Nonnull Class<? extends Annotation> annotationType)

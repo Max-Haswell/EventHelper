@@ -98,12 +98,6 @@ public final class InjectionManager
 	 */
 	private static boolean initInjection(List<PluginInjection> hooks, String pluginName, PluginInjection injection)
 	{
-		if (injection != null)
-		{
-			hooks.add(injection);
-			return false;
-		}
-
 		Plugin plugin = findPlugin(pluginName);
 		if (plugin == null)
 			return false;
@@ -112,7 +106,17 @@ public final class InjectionManager
 		{
 			// Плагин установлен, но выключен: он регионы не защищает, поэтому и проверять нечего.
 			// Раньше это переводило всю проверку в fail-closed и запрещало модам всё.
+			// Созданную инъекцию при этом не заводим: у выключенного плагина его объекты
+			// состояния (менеджер WG, datastore GPP) могут отсутствовать или быть старыми,
+			// и проверки вели себя непредсказуемо (исключение = fail-closed у InjectionManager
+			// против "регионов нет" у WG) вместо честного "плагин не участвует".
 			EventHelper.LOGGER.warn("Plugin {} is installed but disabled: its regions are not checked", pluginName);
+			return false;
+		}
+
+		if (injection != null)
+		{
+			hooks.add(injection);
 			return false;
 		}
 

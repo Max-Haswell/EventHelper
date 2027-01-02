@@ -70,13 +70,22 @@ public abstract class FakePlayerContainer
 
 	public final FakePlayer getPlayer()
 	{
-		if (this.player != null)
-			return FastUtils.getFake(this.getWorld(), this.player);
-
 		// profile - публичное поле (совместимость с 1.7.10-1.13.1): сюда могли положить
 		// неполный GameProfile мимо setProfile(). FakePlayerFactory на таком профиле падает,
 		// поэтому неполный профиль игнорируется и берётся фейковый игрок мода.
 		GameProfile profile = this.validProfile();
+
+		if (this.player != null)
+		{
+			// Закэшированный игрок соответствует профилю на момент создания. Прямая запись
+			// в публичное поле (замена владельца или его очистка) раньше игнорировалась:
+			// контейнер продолжал действовать от лица прежнего владельца (его прав в
+			// регионах), а writeToNBT уже писал нового. Не совпал - выбрасываем кэш.
+			if (profile != null && sameProfile(this.player.getGameProfile(), profile))
+				return FastUtils.getFake(this.getWorld(), this.player);
+
+			this.player = null;
+		}
 		if (profile != null)
 			return this.player = FastUtils.getFake(this.getWorld(), profile);
 		if (this.modFake != null)
@@ -93,6 +102,11 @@ public abstract class FakePlayerContainer
 	{
 		GameProfile profile = this.profile;
 		return profile != null && profile.isComplete() ? profile : null;
+	}
+
+	private static boolean sameProfile(@Nullable GameProfile a, @Nullable GameProfile b)
+	{
+		return a != null && b != null && b.getId() != null && b.getId().equals(a.getId()) && b.getName() != null && b.getName().equals(a.getName());
 	}
 
 	public final void setRealPlayer(@Nullable Entity entity)
@@ -219,6 +233,10 @@ public abstract class FakePlayerContainer
 		{
 			nbt.setString(NBT_OWNER_NAME, profile.getName());
 			nbt.setString(NBT_OWNER_UUID, profile.getId().toString());
+			// Ключи старого формата при переиспользуемом NBT тоже убираем: иначе после
+			// порчи нового UUID чтение откатилось бы к устаревшему владельцу из них.
+			nbt.removeTag("ownerName");
+			nbt.removeTag("ownerUUID");
 		}
 		else
 		{

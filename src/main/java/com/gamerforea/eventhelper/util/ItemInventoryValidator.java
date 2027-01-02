@@ -213,7 +213,12 @@ public final class ItemInventoryValidator
 	private String getId(@Nonnull NBTTagCompound nbt)
 	{
 		if (nbt.hasKey(this.nbtIdKey, Constants.NBT.TAG_STRING))
-			return nbt.getString(this.nbtIdKey);
+		{
+			String id = nbt.getString(this.nbtIdKey);
+			// Пустая строка UID - это отсутствие UID, а не общий идентификатор:
+			// раньше два предмета с "" считались одним и тем же предметом.
+			return id.isEmpty() ? null : id;
+		}
 		if (nbt.hasKey(this.nbtIdKey, NBT_KEY_ID_LEGACY_TYPE))
 			return Integer.toString(nbt.getInteger(this.nbtIdKey));
 		return null;

@@ -57,6 +57,9 @@ public final class FastUtils
 			if (tile != null && tileClass.isInstance(tile))
 			{
 				FakePlayerContainer fake = mapper.apply((T) tile);
+				if (fake == null)
+					return false;
+
 				fake.setProfile(entity);
 				return true;
 			}

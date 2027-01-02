@@ -174,9 +174,16 @@ public final class EventHelper
 		if (event == null)
 			return;
 
-		RegisteredListener[] handlers = event.getHandlers().getRegisteredListeners();
-		for (RegisteredListener listener : handlers)
+		// Кастомное событие мода может вернуть null из getHandlers() (и из
+		// getRegisteredListeners()): раньше это был NPE на каждый вызов, и обёртки
+		// превращали его в общий fail-closed без возможности понять причину.
+		HandlerList handlerList = event.getHandlers();
+		RegisteredListener[] handlers = handlerList == null ? null : handlerList.getRegisteredListeners();
+		for (RegisteredListener listener : handlers == null ? new RegisteredListener[0] : handlers)
 		{
+			if (listener == null)
+				continue;
+
 			Plugin plugin = listener.getPlugin();
 			if (plugin == null || !plugin.isEnabled() || !isHookPlugin(plugin))
 				continue;
@@ -251,7 +258,9 @@ public final class EventHelper
 
 		for (RegisteredListener listener : listeners)
 		{
-			if (SNAPSHOT_LISTENERS.contains(listener))
+			// Публичный список мог получить null от мода: contains(null) по
+			// ConcurrentHashMap бросает NPE ещё до try, то есть на каждое событие.
+			if (listener == null || SNAPSHOT_LISTENERS.contains(listener))
 				continue;
 
 			try
