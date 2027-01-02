@@ -25,7 +25,7 @@ apply plugin: 'forge'
 
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
 
-version = "v10"
+version = "v11"
 group= "com.gamerforea"
 archivesBaseName = "EventHelper"
 
