@@ -6,6 +6,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.FakePlayer;
 
 import javax.annotation.Nonnull;
+import java.util.Objects;
 
 public final class FakePlayerContainerTileEntity extends FakePlayerContainer
 {
@@ -14,18 +15,21 @@ public final class FakePlayerContainerTileEntity extends FakePlayerContainer
 	public FakePlayerContainerTileEntity(@Nonnull FakePlayer modFake, @Nonnull TileEntity tile)
 	{
 		super(modFake);
+		Objects.requireNonNull(tile, "tile must not be null");
 		this.tile = tile;
 	}
 
 	public FakePlayerContainerTileEntity(@Nonnull FakePlayerContainer fake, @Nonnull TileEntity tile)
 	{
 		super(fake);
+		Objects.requireNonNull(tile, "tile must not be null");
 		this.tile = tile;
 	}
 
 	public FakePlayerContainerTileEntity(@Nonnull GameProfile modFakeProfile, @Nonnull TileEntity tile)
 	{
 		super(modFakeProfile);
+		Objects.requireNonNull(tile, "tile must not be null");
 		this.tile = tile;
 	}
 

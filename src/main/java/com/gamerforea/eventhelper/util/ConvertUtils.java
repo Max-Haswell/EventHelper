@@ -5,6 +5,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldInfo;
 import net.minecraftforge.common.util.ForgeDirection;
 import org.bukkit.Bukkit;
 import org.bukkit.block.BlockFace;
@@ -107,7 +108,7 @@ public final class ConvertUtils
 			return bukkitWorld;
 		}
 
-		String worldName = world.getWorldInfo().getWorldName();
+		String worldName = worldInfoName(world);
 		// Ключ - измерение, а не имя мира: getWorldInfo().getWorldName() возвращает имя
 		// level.dat, одинаковое для всех измерений сервера, поэтому ошибка печаталась только
 		// для первого ненайденного мира, а остальные измерения блокировались молча.
@@ -120,7 +121,7 @@ public final class ConvertUtils
 	@Nullable
 	private static org.bukkit.World resolveBukkitWorld(@Nonnull World world, int dimension)
 	{
-		String worldName = world.getWorldInfo().getWorldName();
+		String worldName = worldInfoName(world);
 		org.bukkit.World byName = getWorld(worldName);
 		if (byName != null && dimensionOf(byName) == dimension)
 			return byName;
@@ -135,6 +136,13 @@ public final class ConvertUtils
 			EventHelper.LOGGER.warn("Bukkit world for dimension {} not found, falling back to the world named '{}': region checks may use the wrong world", dimension, worldName);
 
 		return byName;
+	}
+
+	@Nullable
+	private static String worldInfoName(@Nonnull World world)
+	{
+		WorldInfo info = world.getWorldInfo();
+		return info == null ? null : info.getWorldName();
 	}
 
 	/**

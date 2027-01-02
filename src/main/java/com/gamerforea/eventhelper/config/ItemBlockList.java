@@ -160,6 +160,9 @@ public final class ItemBlockList
 
 		for (String raw : this.rawSet)
 		{
+			if (raw == null)
+				continue;
+
 			String s = raw.trim();
 			if (s.isEmpty())
 				continue;

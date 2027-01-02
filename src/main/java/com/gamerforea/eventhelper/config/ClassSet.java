@@ -21,6 +21,7 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 
 	public ClassSet(@Nonnull Class<T> baseClass)
 	{
+		Preconditions.checkNotNull(baseClass, "baseClass must not be null");
 		this.baseClass = baseClass;
 		Preconditions.checkArgument(baseClass != Class.class, "baseClass must not be java.lang.Class");
 	}
@@ -35,7 +36,7 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 		return instance != null && this.contains((Class<? extends T>) instance.getClass());
 	}
 
-	public boolean contains(@Nonnull Class<? extends T> clazz)
+	public boolean contains(@Nullable Class<? extends T> clazz)
 	{
 		return this.contains(clazz, true);
 	}
@@ -45,8 +46,11 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 		return instance != null && this.contains((Class<? extends T>) instance.getClass(), checkHierarchy);
 	}
 
-	public boolean contains(@Nonnull Class<? extends T> clazz, boolean checkHierarchy)
+	public boolean contains(@Nullable Class<? extends T> clazz, boolean checkHierarchy)
 	{
+		if (clazz == null)
+			return false;
+
 		if (this.baseClass.isAssignableFrom(clazz))
 		{
 			if (this.classes.contains(clazz))

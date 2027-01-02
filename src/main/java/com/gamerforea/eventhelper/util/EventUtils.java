@@ -263,7 +263,10 @@ public final class EventUtils
 	 */
 	private static String worldName(@Nullable World world)
 	{
-		return world == null ? "null" : String.valueOf(world.getWorldInfo().getWorldName());
+		if (world == null || world.getWorldInfo() == null)
+			return "null";
+
+		return String.valueOf(world.getWorldInfo().getWorldName());
 	}
 
 	public static boolean isInPrivate(@Nonnull World world, int x, int y, int z)
@@ -293,7 +296,7 @@ public final class EventUtils
 
 	public static boolean isPrivateMember(@Nonnull EntityPlayer player, int x, int y, int z)
 	{
-		return isPrivateMember(player.worldObj, player, x, y, z);
+		return player == null ? false : isPrivateMember(player.worldObj, player, x, y, z);
 	}
 
 	public static boolean isPrivateMember(@Nonnull World world, @Nonnull EntityPlayer player, int x, int y, int z)
@@ -330,7 +333,7 @@ public final class EventUtils
 
 	public static boolean isPrivateOwner(@Nonnull EntityPlayer player, int x, int y, int z)
 	{
-		return isPrivateOwner(player.worldObj, player, x, y, z);
+		return player == null ? false : isPrivateOwner(player.worldObj, player, x, y, z);
 	}
 
 	public static boolean isPrivateOwner(@Nonnull World world, @Nonnull EntityPlayer player, int x, int y, int z)
@@ -356,6 +359,9 @@ public final class EventUtils
 
 	public static boolean isInPrivate(@Nonnull Entity entity)
 	{
+		if (entity == null)
+			return true;
+
 		int x = floor_double(entity.posX);
 		int y = floor_double(entity.posY);
 		int z = floor_double(entity.posZ);

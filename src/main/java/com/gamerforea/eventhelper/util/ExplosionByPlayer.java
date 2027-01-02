@@ -94,59 +94,66 @@ public final class ExplosionByPlayer extends Explosion
 		this.affectedBlockPositions.addAll(this.getPositions());
 		float size = this.explosionSize;
 		this.explosionSize *= 2;
-		int minX = MathHelper.floor_double(this.explosionX - this.explosionSize - 1);
-		int maxX = MathHelper.floor_double(this.explosionX + this.explosionSize + 1);
-		int minY = MathHelper.floor_double(this.explosionY - this.explosionSize - 1);
-		int maxY = MathHelper.floor_double(this.explosionY + this.explosionSize + 1);
-		int minZ = MathHelper.floor_double(this.explosionZ - this.explosionSize - 1);
-		int maxZ = MathHelper.floor_double(this.explosionZ + this.explosionSize + 1);
-		List<Entity> entities = this.world.getEntitiesWithinAABBExcludingEntity(this.exploder, AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ));
-		// Forge вызывает этот хук внутри Explosion#doExplosionA: переопределяя метод, его нужно
-		// вызывать явно, иначе моды-защитники не получат ExplosionEvent.Detonate.
-		ForgeEventFactory.onExplosionDetonate(this.world, this, entities, this.explosionSize);
-		Vec3 vec3 = Vec3.createVectorHelper(this.explosionX, this.explosionY, this.explosionZ);
-
-		for (Entity entity : entities)
+		try
 		{
-			double distance = entity.getDistance(this.explosionX, this.explosionY, this.explosionZ) / this.explosionSize;
+			int minX = MathHelper.floor_double(this.explosionX - this.explosionSize - 1);
+			int maxX = MathHelper.floor_double(this.explosionX + this.explosionSize + 1);
+			int minY = MathHelper.floor_double(this.explosionY - this.explosionSize - 1);
+			int maxY = MathHelper.floor_double(this.explosionY + this.explosionSize + 1);
+			int minZ = MathHelper.floor_double(this.explosionZ - this.explosionSize - 1);
+			int maxZ = MathHelper.floor_double(this.explosionZ + this.explosionSize + 1);
+			List<Entity> entities = this.world.getEntitiesWithinAABBExcludingEntity(this.exploder, AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ));
+			// Forge вызывает этот хук внутри Explosion#doExplosionA: переопределяя метод, его нужно
+			// вызывать явно, иначе моды-защитники не получат ExplosionEvent.Detonate.
+			ForgeEventFactory.onExplosionDetonate(this.world, this, entities, this.explosionSize);
+			Vec3 vec3 = Vec3.createVectorHelper(this.explosionX, this.explosionY, this.explosionZ);
 
-			if (distance <= 1)
+			for (Entity entity : entities)
 			{
-				double distanceX = entity.posX - this.explosionX;
-				double distanceY = entity.posY + entity.getEyeHeight() - this.explosionY;
-				double distanceZ = entity.posZ - this.explosionZ;
-				double distance1 = MathHelper.sqrt_double(distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ);
+				double distance = entity.getDistance(this.explosionX, this.explosionY, this.explosionZ) / this.explosionSize;
 
-				if (distance1 != 0)
+				if (distance <= 1)
 				{
-					distanceX /= distance1;
-					distanceY /= distance1;
-					distanceZ /= distance1;
-					double density = this.world.getBlockDensity(vec3, entity.boundingBox);
-					double d5 = (1 - distance) * density;
-					int damage = (int) ((d5 * d5 + d5) / 2 * 8 * this.explosionSize + 1);
+					double distanceX = entity.posX - this.explosionX;
+					double distanceY = entity.posY + entity.getEyeHeight() - this.explosionY;
+					double distanceZ = entity.posZ - this.explosionZ;
+					double distance1 = MathHelper.sqrt_double(distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ);
 
-					// Взрыв должен приходить плагинам как ENTITY_EXPLOSION с реальным уроном,
-					// а не как ENTITY_ATTACK с нулём.
-					if (EventUtils.cantDamage(this.player, entity, DamageCause.ENTITY_EXPLOSION, damage))
-						continue;
-
-					entity.attackEntityFrom(DamageSource.setExplosionSource(this), damage);
-					double d6 = EnchantmentProtection.func_92092_a(entity, d5);
-					entity.motionX += distanceX * d6;
-					entity.motionY += distanceY * d6;
-					entity.motionZ += distanceZ * d6;
-
-					if (entity instanceof EntityPlayer)
+					if (distance1 != 0)
 					{
-						EntityPlayer player = (EntityPlayer) entity;
-						this.playerKnockbackMap.put(player, Vec3.createVectorHelper(distanceX * d5, distanceY * d5, distanceZ * d5));
+						distanceX /= distance1;
+						distanceY /= distance1;
+						distanceZ /= distance1;
+						double density = this.world.getBlockDensity(vec3, entity.boundingBox);
+						double d5 = (1 - distance) * density;
+						int damage = (int) ((d5 * d5 + d5) / 2 * 8 * this.explosionSize + 1);
+
+						// Взрыв должен приходить плагинам как ENTITY_EXPLOSION с реальным уроном,
+						// а не как ENTITY_ATTACK с нулём.
+						if (EventUtils.cantDamage(this.player, entity, DamageCause.ENTITY_EXPLOSION, damage))
+							continue;
+
+						entity.attackEntityFrom(DamageSource.setExplosionSource(this), damage);
+						double d6 = EnchantmentProtection.func_92092_a(entity, d5);
+						entity.motionX += distanceX * d6;
+						entity.motionY += distanceY * d6;
+						entity.motionZ += distanceZ * d6;
+
+						if (entity instanceof EntityPlayer)
+						{
+							EntityPlayer player = (EntityPlayer) entity;
+							this.playerKnockbackMap.put(player, Vec3.createVectorHelper(distanceX * d5, distanceY * d5, distanceZ * d5));
+						}
 					}
 				}
 			}
-		}
 
-		this.explosionSize = size;
+			this.explosionSize = size;
+		}
+		finally
+		{
+			this.explosionSize = size;
+		}
 	}
 
 	private Set<ChunkPosition> getPositions()

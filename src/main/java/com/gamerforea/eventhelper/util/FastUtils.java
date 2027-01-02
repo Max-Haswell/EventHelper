@@ -38,7 +38,8 @@ public final class FastUtils
 
 	public static void stopPotionEffect(@Nonnull EntityLivingBase entity, @Nonnull Potion potion)
 	{
-		stopPotionEffect(entity.getActivePotionEffect(potion));
+		if (entity != null && potion != null)
+			stopPotionEffect(entity.getActivePotionEffect(potion));
 	}
 
 	public static void stopPotionEffect(@Nullable PotionEffect potionEffect)
@@ -51,7 +52,7 @@ public final class FastUtils
 			@Nonnull World world, int x, int y, int z,
 			@Nonnull Entity entity, Class<T> tileClass, Function<T, FakePlayerContainer> mapper)
 	{
-		if (entity instanceof EntityPlayer && world.blockExists(x, y, z))
+		if (world != null && tileClass != null && mapper != null && entity instanceof EntityPlayer && world.blockExists(x, y, z))
 		{
 			TileEntity tile = world.getTileEntity(x, y, z);
 			if (tile != null && tileClass.isInstance(tile))
@@ -67,8 +68,11 @@ public final class FastUtils
 		return false;
 	}
 
-	public static boolean isOnline(@Nonnull EntityPlayer player)
+	public static boolean isOnline(@Nullable EntityPlayer player)
 	{
+		if (player == null)
+			return false;
+
 		if (player instanceof FakePlayer)
 			return true;
 

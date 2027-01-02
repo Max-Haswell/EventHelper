@@ -7,6 +7,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.FakePlayer;
 
 import javax.annotation.Nonnull;
+import java.util.Objects;
 
 public final class FakePlayerContainerEntity extends FakePlayerContainer
 {
@@ -15,6 +16,7 @@ public final class FakePlayerContainerEntity extends FakePlayerContainer
 	public FakePlayerContainerEntity(@Nonnull FakePlayer modFake, @Nonnull Entity entity)
 	{
 		super(modFake);
+		Objects.requireNonNull(entity, "entity must not be null");
 		this.entity = entity;
 		this.setRealPlayer(entity);
 	}
@@ -22,6 +24,7 @@ public final class FakePlayerContainerEntity extends FakePlayerContainer
 	public FakePlayerContainerEntity(@Nonnull FakePlayerContainer fake, @Nonnull Entity entity)
 	{
 		super(fake);
+		Objects.requireNonNull(entity, "entity must not be null");
 		this.entity = entity;
 		if (entity instanceof EntityPlayer)
 			this.setRealPlayer(entity);
@@ -30,6 +33,7 @@ public final class FakePlayerContainerEntity extends FakePlayerContainer
 	public FakePlayerContainerEntity(@Nonnull GameProfile modFakeProfile, @Nonnull Entity entity)
 	{
 		super(modFakeProfile);
+		Objects.requireNonNull(entity, "entity must not be null");
 		this.entity = entity;
 		this.setRealPlayer(entity);
 	}

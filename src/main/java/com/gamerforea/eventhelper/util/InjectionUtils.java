@@ -20,6 +20,9 @@ public final class InjectionUtils
 	// Need Inj subclass
 	public static Class<?> injectClass(String pluginName, Class<?> clazz)
 	{
+		if (pluginName == null || clazz == null)
+			return null;
+
 		PluginManager manager = Bukkit.getPluginManager();
 		if (manager == null)
 			return null;
