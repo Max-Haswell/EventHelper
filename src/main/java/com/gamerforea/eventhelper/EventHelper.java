@@ -61,6 +61,10 @@ public final class EventHelper
 	private static volatile Set<String> hookPlugins = Collections.emptySet();
 	private static final Map<String, ErrorLogState> ERROR_LOG_STATES = new ConcurrentHashMap<>();
 	private static final long ERROR_LOG_INTERVAL_MS = 5000L;
+	// Потолок карты троттлинга: ключи - шаблоны сообщений, у библиотеки их несколько
+	// десятков, но error() публичный, и вызовы с уникальными сообщениями (координаты
+	// в самой строке) иначе росли бы в карте до конца жизни сервера.
+	private static final int MAX_ERROR_LOG_STATES = 1024;
 
 	public static String craftPackage = "org.bukkit.craftbukkit.v1_7_R4";
 	public static boolean explosions = true;
@@ -305,6 +309,9 @@ public final class EventHelper
 		ErrorLogState state = ERROR_LOG_STATES.get(message);
 		if (state == null)
 		{
+			if (ERROR_LOG_STATES.size() >= MAX_ERROR_LOG_STATES)
+				return false;
+
 			ErrorLogState created = new ErrorLogState();
 			ErrorLogState prev = ERROR_LOG_STATES.putIfAbsent(message, created);
 			state = prev == null ? created : prev;

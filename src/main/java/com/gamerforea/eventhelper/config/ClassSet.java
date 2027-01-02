@@ -104,7 +104,12 @@ public final class ClassSet<T> implements Iterable<Class<? extends T>>
 		{
 			try
 			{
-				Class<?> clazz = Class.forName(className);
+				// initialize = false: чтение конфига (preInit) не должно запускать
+				// статические инициализаторы перечисленных классов раньше времени -
+				// у класса, чей <clinit> зависит от реестров/мира, инициализация падала,
+				// и класс выпадал из списка даже при существовании. Для проверки
+				// assignability инициализация не нужна, она произойдёт при реальном использовании.
+				Class<?> clazz = Class.forName(className, false, ClassSet.class.getClassLoader());
 				if (this.baseClass.isAssignableFrom(clazz))
 					target.add((Class<? extends T>) clazz);
 				else if (EventHelper.debug)

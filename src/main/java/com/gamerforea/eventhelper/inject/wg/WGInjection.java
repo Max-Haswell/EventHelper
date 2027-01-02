@@ -14,7 +14,6 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.lang.ref.WeakReference;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class WGInjection
@@ -46,11 +45,11 @@ public final class WGInjection
 		private static final long WITHOUT_REGIONS_RECHECK_MS = 30_000L;
 		private static final long MANAGER_RECHECK_MS = 30_000L;
 
-		private final Map<UUID, RegionManager> managers = new ConcurrentHashMap<>();
+		private final Map<String, RegionManager> managers = new ConcurrentHashMap<>();
 		// Мир, для которого был получен менеджер (слабая ссылка: выгруженный мир не удерживаем).
-		private final Map<UUID, WeakReference<World>> managerWorlds = new ConcurrentHashMap<>();
-		private final Map<UUID, Long> managerCheckedAt = new ConcurrentHashMap<>();
-		private final Map<UUID, Long> withoutRegionsAt = new ConcurrentHashMap<>();
+		private final Map<String, WeakReference<World>> managerWorlds = new ConcurrentHashMap<>();
+		private final Map<String, Long> managerCheckedAt = new ConcurrentHashMap<>();
+		private final Map<String, Long> withoutRegionsAt = new ConcurrentHashMap<>();
 
 		@Override
 		public boolean isInPrivate(@Nonnull World world, int x, int y, int z)
@@ -101,7 +100,7 @@ public final class WGInjection
 		 * (это документированное поведение {@code WorldGuardPlugin#getRegionManager}).
 		 *
 		 * <p>Положительному ответу даётся срок {@link #MANAGER_RECHECK_MS}, а ещё он
-		 * перепроверяется, если объект мира с тем же UUID оказался другим (мир выгрузили
+		 * перепроверяется, если объект мира с тем же именем оказался другим (мир выгрузили
 		 * и загрузили заново - WG мог заменить менеджер). Негативному ответу (в том числе
 		 * полученному после исключения от WG) даётся срок
 		 * {@link #WITHOUT_REGIONS_RECHECK_MS}: через него проверка повторяется, потому что
@@ -113,7 +112,7 @@ public final class WGInjection
 			if (world == null)
 				return null;
 
-			UUID worldId = world.getUID();
+			String worldId = world.getName();
 			RegionManager manager = this.managers.get(worldId);
 			long now = System.currentTimeMillis();
 

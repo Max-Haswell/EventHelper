@@ -109,7 +109,7 @@ public final class FastUtils
 		if (player instanceof EntityPlayerMP)
 		{
 			NetHandlerPlayServer connection = ((EntityPlayerMP) player).playerNetServerHandler;
-			if (connection == null || !connection.func_147362_b().isChannelOpen())
+			if (connection == null || connection.func_147362_b() == null || !connection.func_147362_b().isChannelOpen())
 				return false;
 		}
 

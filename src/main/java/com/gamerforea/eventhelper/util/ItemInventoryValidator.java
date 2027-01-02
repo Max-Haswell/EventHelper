@@ -122,7 +122,7 @@ public final class ItemInventoryValidator
 
 	public boolean tryGetSlotNumberFromPlayerSlot(Slot slot)
 	{
-		if (this.slotIndex >= 0 && slot.inventory instanceof InventoryPlayer && slot.getSlotIndex() == this.slotIndex)
+		if (slot != null && this.slotIndex >= 0 && slot.inventory instanceof InventoryPlayer && slot.getSlotIndex() == this.slotIndex)
 		{
 			this.setSlotNumber(slot.slotNumber);
 			return true;

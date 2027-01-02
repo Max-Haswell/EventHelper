@@ -216,6 +216,11 @@ public final class ConvertUtils
 
 	public static org.bukkit.inventory.ItemStack toBukkitItemStackMirror(ItemStack stack) throws Exception
 	{
+		// Пустая рука - легальный null (EventUtils.cantInteract принимает @Nullable stack):
+		// не полагаемся на то, что реализация CraftItemStack обработает null сама.
+		if (stack == null)
+			return null;
+
 		return (org.bukkit.inventory.ItemStack) mirrorMethod().invoke(null, stack);
 	}
 
