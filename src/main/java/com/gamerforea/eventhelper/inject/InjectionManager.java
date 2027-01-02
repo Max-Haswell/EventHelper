@@ -14,6 +14,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Supplier;
 
 public final class InjectionManager
 {
@@ -46,9 +47,9 @@ public final class InjectionManager
 		{
 			try
 			{
-				if (initInjection(hooks, "WorldGuard", WGInjection.getInjection()))
+				if (initInjection(hooks, "WorldGuard", WGInjection::getInjection))
 					failed = true;
-				if (initInjection(hooks, "GriefPreventionPlus", GPPInjection.getInjection()))
+				if (initInjection(hooks, "GriefPreventionPlus", GPPInjection::getInjection))
 					failed = true;
 			}
 			catch (Throwable throwable)
@@ -96,7 +97,7 @@ public final class InjectionManager
 	 *
 	 * @return true, если плагин установлен и включён, но заинжектить его не удалось
 	 */
-	private static boolean initInjection(List<PluginInjection> hooks, String pluginName, PluginInjection injection)
+	private static boolean initInjection(List<PluginInjection> hooks, String pluginName, Supplier<PluginInjection> injectionSupplier)
 	{
 		Plugin plugin = findPlugin(pluginName);
 		if (plugin == null)
@@ -114,6 +115,7 @@ public final class InjectionManager
 			return false;
 		}
 
+		PluginInjection injection = injectionSupplier.get();
 		if (injection != null)
 		{
 			hooks.add(injection);

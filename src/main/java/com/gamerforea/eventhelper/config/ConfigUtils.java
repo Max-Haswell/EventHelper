@@ -61,8 +61,25 @@ public final class ConfigUtils
 			@Nonnull String name, @Nonnull String category, @Nonnull String comment, @Nonnull T def)
 	{
 		String[] temp = cfg.getStringList(name, category, def.toArray(new String[0]), comment);
-		def.clear();
-		Collections.addAll(def, temp);
+		List<String> previous = new ArrayList<>(def);
+		try
+		{
+			def.clear();
+			Collections.addAll(def, temp);
+		}
+		catch (RuntimeException e)
+		{
+			try
+			{
+				def.clear();
+				def.addAll(previous);
+			}
+			catch (RuntimeException ignored)
+			{
+				// Восстановить не удалось (например, коллекция неизменяема) - пробрасываем исходную ошибку.
+			}
+			throw e;
+		}
 		return def;
 	}
 
@@ -172,6 +189,14 @@ public final class ConfigUtils
 	private static void readConfigProperty(@Nonnull Configuration cfg, @Nonnull Field field)
 			throws IllegalAccessException
 	{
+		if (!Modifier.isStatic(field.getModifiers()))
+		{
+			for (Annotation declaredAnnotation : field.getDeclaredAnnotations())
+				Preconditions.checkArgument(!isConfigAnnotation(declaredAnnotation.annotationType()), field + " must be static to be read from config");
+
+			return;
+		}
+
 		if (Modifier.isStatic(field.getModifiers()))
 		{
 			field.setAccessible(true);
@@ -210,6 +235,7 @@ public final class ConfigUtils
 					checkNotFinal(field);
 
 					ConfigFloat annotation = (ConfigFloat) declaredAnnotation;
+					checkFloatRange(field, annotation.min(), annotation.max());
 					String name = annotation.name().isEmpty() ? field.getName() : annotation.name();
 					tryMoveProperty(cfg, name, annotation.category(), annotation.oldName(), annotation.oldCategory());
 
@@ -223,6 +249,7 @@ public final class ConfigUtils
 					checkNotFinal(field);
 
 					ConfigInt annotation = (ConfigInt) declaredAnnotation;
+					checkIntRange(field, annotation.min(), annotation.max());
 					String name = annotation.name().isEmpty() ? field.getName() : annotation.name();
 					tryMoveProperty(cfg, name, annotation.category(), annotation.oldName(), annotation.oldCategory());
 
@@ -350,6 +377,16 @@ public final class ConfigUtils
 	{
 		Class<?> type = field.getType();
 		Preconditions.checkArgument(expectedType == type || expectedType.isAssignableFrom(type), field + " type must be " + expectedType + " ( real type is " + type + ')');
+	}
+
+	private static void checkIntRange(@Nonnull Field field, int min, int max)
+	{
+		Preconditions.checkArgument(min <= max, field + " @ConfigInt requires min <= max (min = " + min + ", max = " + max + ')');
+	}
+
+	private static void checkFloatRange(@Nonnull Field field, float min, float max)
+	{
+		Preconditions.checkArgument(min <= max, field + " @ConfigFloat requires min <= max (min = " + min + ", max = " + max + ')');
 	}
 
 	private static void checkNotFinal(@Nonnull Field field)

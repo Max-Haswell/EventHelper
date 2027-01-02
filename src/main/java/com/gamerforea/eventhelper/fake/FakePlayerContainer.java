@@ -59,7 +59,10 @@ public abstract class FakePlayerContainer
 		if (this.realPlayer != null)
 		{
 			EntityPlayer p = this.realPlayer.get();
-			if (p == null || p instanceof EntityPlayerMP && ((EntityPlayerMP) p).playerNetServerHandler == null)
+			// Прямая запись в публичное поле profile после setRealPlayer() тоже должна
+			// применяться: иначе get() (cantBreak/cantDamage/взрыв) продолжал бы действовать
+			// от лица прежнего владельца, хотя getPlayer() и writeToNBT уже видят нового.
+			if (p == null || p instanceof EntityPlayerMP && ((EntityPlayerMP) p).playerNetServerHandler == null || !sameProfile(p.getGameProfile(), this.validProfile()))
 				this.realPlayer = null;
 			else
 				return p;

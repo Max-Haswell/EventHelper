@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import javax.annotation.Nullable;
 
 import static net.minecraftforge.common.config.Configuration.CATEGORY_GENERAL;
 
@@ -66,9 +67,9 @@ public final class EventHelper
 	// в самой строке) иначе росли бы в карте до конца жизни сервера.
 	private static final int MAX_ERROR_LOG_STATES = 1024;
 
-	public static String craftPackage = "org.bukkit.craftbukkit.v1_7_R4";
-	public static boolean explosions = true;
-	public static boolean debug = true;
+	public static volatile String craftPackage = "org.bukkit.craftbukkit.v1_7_R4";
+	public static volatile boolean explosions = true;
+	public static volatile boolean debug = true;
 
 	@EventHandler
 	public void preInit(FMLPreInitializationEvent event)
@@ -286,17 +287,18 @@ public final class EventHelper
 		return hookPlugins.contains(plugin.getName());
 	}
 
-	public static void error(Throwable throwable, String message, Object... args)
+	public static void error(@Nullable Throwable throwable, @Nullable String message, Object... args)
 	{
-		if (!shouldLogError(message))
+		String safeMessage = message == null ? "null" : message;
+		if (!shouldLogError(safeMessage))
 			return;
 
 		if (debug)
-			LOGGER.error(new FormattedMessage(message, args), throwable);
+			LOGGER.error(new FormattedMessage(safeMessage, args == null ? new Object[0] : args), throwable);
 		else
 			// Без debug стектрейс не печатается, но тип и текст исключения терять нельзя:
 			// иначе в логе остаётся сообщение без причины.
-			LOGGER.error("{} ({}: {})", new FormattedMessage(message, args), throwable.getClass().getName(), String.valueOf(throwable.getMessage()));
+			LOGGER.error("{} ({}: {})", new FormattedMessage(safeMessage, args == null ? new Object[0] : args), throwable == null ? "null" : throwable.getClass().getName(), throwable == null ? "null" : String.valueOf(throwable.getMessage()));
 	}
 
 	/**

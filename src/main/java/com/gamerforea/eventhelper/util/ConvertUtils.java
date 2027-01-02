@@ -43,11 +43,17 @@ public final class ConvertUtils
 
 	public static org.bukkit.entity.Entity toBukkitEntity(Entity entity) throws Exception
 	{
+		if (entity == null)
+			return null;
+
 		return (org.bukkit.entity.Entity) entityMethod().invoke(entity);
 	}
 
 	public static Player toBukkitEntity(EntityPlayer player) throws Exception
 	{
+		if (player == null)
+			return null;
+
 		return (Player) entityMethod().invoke(player);
 	}
 
