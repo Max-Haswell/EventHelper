@@ -29,6 +29,9 @@ public final class ConvertUtils
 	 */
 	private static final Map<Integer, String> DIMENSION_WORLDS = new ConcurrentHashMap<>();
 	private static final int UNKNOWN_DIMENSION = Integer.MIN_VALUE;
+	// Маркер "handle получить не удалось": не пустое значение и не настоящий мир,
+	// поэтому по нему нельзя ни подтвердить, ни опровергнуть совпадение миров.
+	private static final Object HANDLE_UNAVAILABLE = new Object();
 
 	private static volatile Method getBukkitEntity;
 	private static volatile Method asCraftMirror;
@@ -70,7 +73,16 @@ public final class ConvertUtils
 		{
 			org.bukkit.World cached = getWorld(cachedName);
 			if (cached != null)
-				return cached;
+			{
+				// По имени возвращается только тот мир, чьим NMS-миром является именно
+				// этот мир. Раньше сверялось только имя: мир, пересозданный после выгрузки
+				// под тем же именем (другой объект, возможно, другое измерение), попадал
+				// в кэш, и проверки регионов уходили в чужой мир. Если handle недоступен
+				// (вариант сервера без CraftWorld#getHandle), верим кэшу по имени, как раньше.
+				Object handle = handleOf(cached);
+				if (handle == HANDLE_UNAVAILABLE || handle == world)
+					return cached;
+			}
 
 			// Мир выгрузили/переименовали - разрешаем заново.
 			DIMENSION_WORLDS.remove(dimension, cachedName);
@@ -119,18 +131,29 @@ public final class ConvertUtils
 	 */
 	private static int dimensionOf(@Nonnull org.bukkit.World bukkitWorld)
 	{
+		Object handle = handleOf(bukkitWorld);
+		return handle instanceof World ? ((World) handle).provider.dimensionId : UNKNOWN_DIMENSION;
+	}
+
+	/**
+	 * NMS-мир Bukkit-мира либо {@link #HANDLE_UNAVAILABLE}, если {@code CraftWorld#getHandle()}
+	 * недоступен или выбросил исключение.
+	 */
+	@Nonnull
+	private static Object handleOf(@Nonnull org.bukkit.World bukkitWorld)
+	{
 		try
 		{
 			Method method = handleMethod(bukkitWorld);
 			if (method == null)
-				return UNKNOWN_DIMENSION;
+				return HANDLE_UNAVAILABLE;
 
 			Object handle = method.invoke(bukkitWorld);
-			return handle instanceof World ? ((World) handle).provider.dimensionId : UNKNOWN_DIMENSION;
+			return handle != null ? handle : HANDLE_UNAVAILABLE;
 		}
 		catch (Throwable throwable)
 		{
-			return UNKNOWN_DIMENSION;
+			return HANDLE_UNAVAILABLE;
 		}
 	}
 

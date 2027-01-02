@@ -12,9 +12,7 @@ import org.bukkit.entity.Player;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.Collections;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -40,8 +38,14 @@ public final class WGInjection
 		// Мир -> менеджер регионов. Отдельно запоминаются миры, в которых WG регионы
 		// не включает: getRegionManager возвращает для них null, и на каждый проверяемый
 		// блок (взрыв проверяет их тысячи) получался бы новый поход в WG.
+		// Негативный ответ живёт только WITHOUT_REGIONS_RECHECK_MS: включённые позже
+		// регионы (/wg reload, мир загрузился после WG) иначе не подхватывались бы,
+		// пока жив экземпляр инъекции, а транзиентное исключение WG (например, плагин
+		// ещё не включён) навсегда отключало проверки этого мира.
+		private static final long WITHOUT_REGIONS_RECHECK_MS = 30_000L;
+
 		private final Map<UUID, RegionManager> managers = new ConcurrentHashMap<>();
-		private final Set<UUID> withoutRegions = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
+		private final Map<UUID, Long> withoutRegionsAt = new ConcurrentHashMap<>();
 
 		@Override
 		public boolean isInPrivate(@Nonnull World world, int x, int y, int z)
@@ -91,8 +95,10 @@ public final class WGInjection
 		 * Менеджер регионов мира либо {@code null}, если WG регионы в этом мире не включает
 		 * (это документированное поведение {@code WorldGuardPlugin#getRegionManager}).
 		 *
-		 * <p>Ответ кэшируется до перезагрузки настроек: {@code /reloadallconfigs} создаёт новый
-		 * экземпляр инъекции, поэтому включённые позже регионы подхватятся.</p>
+		 * <p>Положительный ответ кэшируется до перезагрузки настроек: {@code /reloadallconfigs}
+		 * создаёт новый экземпляр инъекции. Негативному ответу (в том числе полученному после
+		 * исключения от WG) даётся срок {@link #WITHOUT_REGIONS_RECHECK_MS}: через него проверка
+		 * повторяется, потому что регионы могут появиться позже.</p>
 		 */
 		@Nullable
 		private RegionManager getRegionManager(@Nonnull World world)
@@ -104,8 +110,17 @@ public final class WGInjection
 			RegionManager manager = this.managers.get(worldId);
 			if (manager != null)
 				return manager;
-			if (this.withoutRegions.contains(worldId))
-				return null;
+
+			long now = System.currentTimeMillis();
+			Long checkedAt = this.withoutRegionsAt.get(worldId);
+			if (checkedAt != null)
+			{
+				if (now - checkedAt < WITHOUT_REGIONS_RECHECK_MS)
+					return null;
+
+				// Срок негативного ответа истёк - повторяем проверку у WG.
+				this.withoutRegionsAt.remove(worldId, checkedAt);
+			}
 
 			try
 			{
@@ -120,7 +135,8 @@ public final class WGInjection
 
 			if (manager == null)
 			{
-				if (this.withoutRegions.add(worldId))
+				this.withoutRegionsAt.put(worldId, now);
+				if (checkedAt == null)
 					EventHelper.LOGGER.info("WorldGuard regions are disabled for world '{}': there is nothing to check in it", world.getName());
 				return null;
 			}

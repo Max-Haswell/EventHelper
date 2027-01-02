@@ -6,6 +6,7 @@ import com.google.common.hash.Hashing;
 import com.mojang.authlib.GameProfile;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
@@ -38,14 +39,10 @@ public final class NexusUtils
 		Set<Class<?>> visitedClasses = new HashSet<>(callingClasses.length);
 		for (Class<?> callerClass : callingClasses)
 		{
-			if (visitedClasses.add(callerClass))
-			{
-				ModNexus annotation = callerClass.getAnnotation(ModNexus.class);
-				if (annotation != null)
-					return getGameProfile(callerClass);
-			}
+			if (visitedClasses.add(callerClass) && findModNexus(callerClass) != null)
+				return getGameProfile(callerClass);
 		}
-		throw new IllegalStateException("Class with ModNexus annotation not found in StackTrace");
+		throw new IllegalStateException("Class with ModNexus annotation not found in StackTrace: annotate the calling class (or its superclass) with @ModNexus, or pass the class explicitly via getGameProfile(Class)");
 	}
 
 	@Nonnull
@@ -91,11 +88,28 @@ public final class NexusUtils
 		return new UUID(Hashing.md5().hashBytes(fakeName.getBytes(StandardCharsets.UTF_8)).asLong(), Hashing.sha1().hashBytes(fakeName.getBytes(StandardCharsets.UTF_8)).asLong());
 	}
 
+	/**
+	 * Аннотацию ищет и по цепочке суперклассов: мод мог аннотировать базовый класс, а в
+	 * стеке вызовов оказаться подкласс без собственной аннотации. Раньше в этом случае
+	 * поиск по стеку завершался исключением, хотя аннотация у владельца мода была.
+	 */
+	@Nullable
+	private static ModNexus findModNexus(@Nonnull Class<?> clazz)
+	{
+		for (Class<?> current = clazz; current != null; current = current.getSuperclass())
+		{
+			ModNexus annotation = current.getDeclaredAnnotation(ModNexus.class);
+			if (annotation != null)
+				return annotation;
+		}
+		return null;
+	}
+
 	@Nonnull
 	private static ModNexus getModNexusAnnotation(@Nonnull Class<?> modNexusClass)
 	{
-		ModNexus annotation = modNexusClass.getAnnotation(ModNexus.class);
-		Preconditions.checkNotNull(annotation, "ModNexus annotation not found in class " + modNexusClass.getName());
+		ModNexus annotation = findModNexus(modNexusClass);
+		Preconditions.checkNotNull(annotation, "ModNexus annotation not found in class " + modNexusClass.getName() + " or its superclasses");
 		Preconditions.checkArgument(!annotation.name().isEmpty(), "ModNexus.name() must not be empty");
 		return annotation;
 	}

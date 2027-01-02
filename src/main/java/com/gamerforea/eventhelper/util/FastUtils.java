@@ -116,7 +116,39 @@ public final class FastUtils
 	@Nonnull
 	public static FakePlayer getFake(@Nullable World world, @Nonnull FakePlayer fake)
 	{
-		fake.worldObj = world == null ? getEntityWorld() : world;
+		World target = world == null ? getEntityWorld() : world;
+
+		if (fake.worldObj != target)
+		{
+			// mcServer у EntityPlayerMP - final: игрока, созданного для другого экземпляра
+			// сервера (например, после перезапуска интегрированного сервера), перепривязать
+			// нельзя. Просим фабрику игрока мира назначения; если она вернула того же
+			// (кэш Forge по профилю) - остаётся синхронизировать измерение ниже.
+			if (target instanceof WorldServer)
+			{
+				try
+				{
+					FakePlayer rebound = FakePlayerFactory.get((WorldServer) target, fake.getProfile());
+					if (rebound != fake)
+					{
+						rebound.worldObj = target;
+						rebound.dimension = target.provider.dimensionId;
+						return rebound;
+					}
+				}
+				catch (Throwable throwable)
+				{
+					// Фабрика недоступна (профиль неполный и т.п.) - перепривязываем сами.
+				}
+			}
+
+			fake.worldObj = target;
+		}
+
+		// Раньше менялся только worldObj, а dimension оставался от мира создания: моды,
+		// проверяющие fake.dimension (телепортация, спавн сущностей, выбор мира),
+		// действовали в старом измерении при фактически новом мире.
+		fake.dimension = target.provider.dimensionId;
 		return fake;
 	}
 

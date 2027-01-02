@@ -154,8 +154,26 @@ public final class ItemInventoryValidator
 	{
 		if (this.slotNumber >= 0 && slot == this.slotNumber)
 			return false;
-		if (buttonType == 2 && this.itemInHotbar && this.slotIndex >= 0 && button == this.slotIndex)
+
+		// Смена клавишей (тип 2): кликнутый слот меняется местами с хотбаром [button].
+		// Предмет уезжает из слота slotIndex и тогда, когда кликают не по нему, а по любому
+		// другому слоту с кнопкой того хотбар-слота, где он лежит. Раньше проверка зависела
+		// от флага itemInHotbar: индекс 0..8 - это хотбар по определению, независимо от флага
+		// (мод мог выставить slotIndex одним вызовом setSlotIndex(int), не трогая флаг).
+		if (buttonType == 2 && this.slotIndex >= 0 && this.slotIndex < 9 && button == this.slotIndex)
 			return false;
+
+		// Двойной клик (тип 6) собирает в кликнутый слот одинаковые стеки со всего инвентаря -
+		// включая отслеживаемый, если кликнутый стек равен ему по предмету и NBT (копия с тем
+		// же UID или такой же предмет без UID). Предмет при этом переезжает в чужой слот,
+		// хотя клик был не по нему.
+		if (buttonType == 6 && this.stack != null && player != null && this.slotIndex >= 0 && this.slotIndex < player.inventory.mainInventory.length)
+		{
+			ItemStack tracked = player.inventory.mainInventory[this.slotIndex];
+			if (tracked != null && this.isSameItemInventory(this.stack, tracked))
+				return false;
+		}
+
 		return this.canInteractWith(player);
 	}
 

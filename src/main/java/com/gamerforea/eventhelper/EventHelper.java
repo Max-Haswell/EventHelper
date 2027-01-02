@@ -119,6 +119,11 @@ public final class EventHelper
 			return;
 		}
 
+		// Снимок прошлого прогона снимается: плагины, перезагруженные между вызовами
+		// /reloadallconfigs, оставляли в публичном списке обработчики уже выброшенных
+		// объектов, и список рос с каждым вызовом. Записи, добавленные модами, остаются.
+		resetLegacyListeners();
+
 		// Набор собирается отдельно и подменяется одной ссылкой. Раньше он чистился и
 		// заполнялся заново, и действие, попавшее в это окно (например, во время
 		// /reloadallconfigs), не уходило ни одному плагину - то есть защита региона
@@ -187,6 +192,30 @@ public final class EventHelper
 		}
 
 		callLegacyListeners(event);
+	}
+
+	/**
+	 * Убирает из {@link #listeners} обработчики, добавленные нами в прошлый раз.
+	 *
+	 * <p>Список публичный, поэтому чистить его целиком нельзя - в нём могут быть записи
+	 * мода. Снимаются только те, что мы сами положили в {@link #SNAPSHOT_LISTENERS}.</p>
+	 */
+	private static void resetLegacyListeners()
+	{
+		if (SNAPSHOT_LISTENERS.isEmpty())
+			return;
+
+		try
+		{
+			listeners.removeAll(SNAPSHOT_LISTENERS);
+			SNAPSHOT_LISTENERS.clear();
+		}
+		catch (Throwable throwable)
+		{
+			// Снять снимок не удалось - множество не трогаем: иначе эти обработчики
+			// вызывались бы дважды (как обработчики события и как "добавленные модом").
+			error(throwable, "Failed resetting the legacy listener snapshot, keeping it as is");
+		}
 	}
 
 	/**
